@@ -52,10 +52,11 @@ export async function checkMemory(window: Page, file: string): Promise<void> {
   await entry.dblclick();
   await expect((await bookFrame(window, 'Дълга глава')).locator('h1')).toBeInViewport();
   const start = await progress.textContent();
-  await window.keyboard.press('PageDown');
-  await window.keyboard.press('PageDown');
-  await window.keyboard.press('PageDown');
+  // The arrow works at once, without a click in the book.
+  await window.keyboard.press('ArrowRight');
   await expect(progress).not.toHaveText(start!);
+  await window.keyboard.press('PageDown');
+  await window.keyboard.press('PageDown');
 
   await window.getByRole('button', { name: 'Appearance…' }).click();
   const panel = window.frameLocator('iframe.webview.ready').frameLocator('iframe[title]').first();

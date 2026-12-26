@@ -92,7 +92,9 @@ export class BookFrame {
     stage.addEventListener('wheel', event => this.#onWheel(event), { passive: false });
     document.addEventListener('keydown', event => {
       // Keys from the book arrive here too, as copies for VS Code.
-      if (event.isTrusted && event.target === document.body) this.#onKey(event);
+      if (!event.isTrusted) return;
+      // VS Code can focus the page and leave the book only marked as its active element. The keys then stop at the frame.
+      if (event.target === document.body || event.target === this.element) this.#onKey(event);
     });
     stage.addEventListener('click', event => {
       if (event.target === stage) this.#onMargin(event.offsetX < stage.clientWidth / 2 ? -1 : 1);
@@ -103,6 +105,8 @@ export class BookFrame {
   focus(): void {
     if (this.#note.isOpen) return;
     this.element.focus();
+    // The line above does nothing when the frame is already the active element of the page.
+    if (document.hasFocus()) this.element.contentWindow?.focus();
     const reference = this.#reference;
     this.#reference = undefined;
     if (reference?.ownerDocument === this.#doc) reference.focus({ preventScroll: true });
