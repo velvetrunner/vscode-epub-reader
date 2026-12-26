@@ -6,5 +6,8 @@
   "command.appearance": "Външен вид…",
   "command.contents": "Съдържание",
   "command.largerText": "По-голям текст",
-  "command.smallerText": "По-малък текст"
+  "command.smallerText": "По-малък текст",
+  "command.search": "Търси в книгата…",
+  "command.nextResult": "Следващ резултат",
+  "command.previousResult": "Предишен резултат"
 }

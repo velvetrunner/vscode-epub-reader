@@ -6,5 +6,8 @@
   "command.appearance": "Appearance…",
   "command.contents": "Contents",
   "command.largerText": "Larger Text",
-  "command.smallerText": "Smaller Text"
+  "command.smallerText": "Smaller Text",
+  "command.search": "Search in Book…",
+  "command.nextResult": "Next Search Result",
+  "command.previousResult": "Previous Search Result"
 }

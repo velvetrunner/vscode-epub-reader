@@ -69,7 +69,7 @@ body {
   font: var(--vscode-font-size, 13px) / 1.5 var(--vscode-font-family, sans-serif);
 }
 
-:is(.vscode-dark, .vscode-high-contrast) :is(.appearance, .contents) {
+:is(.vscode-dark, .vscode-high-contrast) :is(.appearance, .side) {
   color-scheme: dark;
 }
 
@@ -79,14 +79,14 @@ body {
 }
 
 .appearance header,
-.contents header {
+.side header {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 
 .appearance h2,
-.contents h2 {
+.side h2 {
   margin: 0;
   font-size: 1.15em;
   font-weight: 600;
@@ -153,7 +153,7 @@ body {
 }
 
 .appearance :focus-visible,
-.contents button:focus-visible,
+.side button:focus-visible,
 .note button:focus-visible {
   outline: 1px solid var(--vscode-focusBorder, currentColor);
   outline-offset: 2px;
@@ -170,7 +170,7 @@ body {
   cursor: pointer;
 }
 
-.contents {
+.side {
   box-sizing: border-box;
   display: flex;
   flex: none;
@@ -183,83 +183,154 @@ body {
   font: var(--vscode-font-size, 13px) / 1.5 var(--vscode-font-family, sans-serif);
 }
 
-.contents[hidden],
+.side[hidden],
+.results[hidden],
 .note[hidden] {
   display: none;
 }
 
-.contents header {
+.side header {
   padding: 10px 12px 8px 16px;
 }
 
-.contents > p {
+.side > p {
   margin: 0;
   padding: 0 16px;
 }
 
-.contents ul {
+.side ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.contents [role='tree'] {
+.side [role='tree'] {
   flex: 1;
   padding-bottom: 12px;
   overflow: auto;
 }
 
-.contents [role='group'] {
+.side [role='tree'] [role='group'] {
   padding-left: 12px;
 }
 
-.contents [aria-expanded='false'] > [role='group'] {
+.side [aria-expanded='false'] > [role='group'] {
   display: none;
 }
 
-.contents [role='treeitem'] {
+.side [role='treeitem'] {
   outline: none;
 }
 
-.contents .row {
+.side .row {
   display: flex;
   padding: 3px 12px 3px 0;
   cursor: pointer;
 }
 
-.contents .row:hover {
+.side .row:hover {
   color: var(--vscode-list-hoverForeground, inherit);
   background: var(--vscode-list-hoverBackground, transparent);
 }
 
-.contents [aria-current] > .row {
+.side [aria-current] > .row {
   color: var(--vscode-list-inactiveSelectionForeground, inherit);
   background: var(--vscode-list-inactiveSelectionBackground, transparent);
   font-weight: 600;
 }
 
-.contents [role='treeitem']:focus-visible > .row {
+.side [role='treeitem']:focus-visible > .row {
   outline: 1px solid var(--vscode-focusBorder, currentColor);
   outline-offset: -1px;
 }
 
-.contents .marker {
+.side .marker {
   flex: none;
   width: 24px;
   text-align: center;
 }
 
-.contents [aria-expanded='false'] > .row > .marker::before {
+.side [aria-expanded='false'] > .row > .marker::before {
   content: '›';
 }
 
-.contents [aria-expanded='true'] > .row > .marker::before {
+.side [aria-expanded='true'] > .row > .marker::before {
   content: '⌄';
+}
+
+.search input {
+  box-sizing: border-box;
+  margin: 2px 12px 0 16px;
+  padding: 4px 8px;
+  min-height: 28px;
+  color: var(--vscode-input-foreground, inherit);
+  background: var(--vscode-input-background, transparent);
+  border: 1px solid var(--vscode-contrastBorder, var(--vscode-input-border, color-mix(in srgb, currentColor 40%, transparent)));
+  border-radius: 4px;
+  font: inherit;
+}
+
+.search input::placeholder {
+  color: var(--vscode-input-placeholderForeground, inherit);
+}
+
+.search input:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder, currentColor);
+  outline-offset: -1px;
+}
+
+.search .count {
+  min-height: 1.5em;
+  margin: 8px 0 4px;
+}
+
+.search .results {
+  flex: 1;
+  padding-bottom: 12px;
+  overflow: auto;
+}
+
+.search .chapter {
+  position: sticky;
+  top: 0;
+  padding: 4px 12px 4px 16px;
+  background: var(--vscode-sideBar-background, var(--vscode-editor-background));
+  font-weight: 600;
+}
+
+.search [role='option'] {
+  padding: 5px 12px 5px 16px;
+  outline: none;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.search [role='option']:hover {
+  color: var(--vscode-list-hoverForeground, inherit);
+  background: var(--vscode-list-hoverBackground, transparent);
+}
+
+.search [aria-selected='true'] {
+  color: var(--vscode-list-inactiveSelectionForeground, inherit);
+  background: var(--vscode-list-inactiveSelectionBackground, transparent);
+}
+
+.search [role='option']:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder, currentColor);
+  outline-offset: -1px;
+}
+
+.search mark {
+  color: inherit;
+  background: none;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 /* A narrow editor has no room for both. */
 @media (max-width: 720px) {
-  .contents {
+  .side {
     position: absolute;
     z-index: 1;
     width: min(320px, 100%);

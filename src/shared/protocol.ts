@@ -23,7 +23,10 @@ export type ToWebview =
   /** `announce` is set when a command changed the text size, so that a screen reader says the new one. */
   | { type: 'appearance'; appearance: Appearance; announce?: boolean }
   | { type: 'showAppearance' }
-  | { type: 'toggleContents' };
+  | { type: 'toggleContents' }
+  | { type: 'showSearch' }
+  | { type: 'nextResult' }
+  | { type: 'previousResult' };
 
 export type ToExtension =
   | { type: 'ready' }
@@ -70,4 +73,12 @@ export interface Strings {
   sizeChanged: string;
   em: string;
   percent: string;
+  search: string;
+  searchBook: string;
+  searching: string;
+  results: string;
+  found: string;
+  foundMost: string;
+  nothingFound: string;
+  resultOf: string;
 }

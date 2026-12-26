@@ -41,10 +41,18 @@ const strings: Strings = {
   sizeChanged: 'Text size {0}%',
   em: '{0} em',
   percent: '{0}%',
+  search: 'Search',
+  searchBook: 'Search the whole book',
+  searching: 'Searching…',
+  results: 'Results',
+  found: 'Results: {0}',
+  foundMost: 'The first {0} results',
+  nothingFound: 'Nothing found',
+  resultOf: 'Result {0} of {1}',
 };
 
 /** The webview page with its real policy, and a stand-in for the VS Code API that keeps the messages. */
-export async function openInPage(page: Page, book: Uint8Array, options: { appearance?: Partial<Appearance>; position?: Position; body?: string; fontDelay?: number } = {}): Promise<string[]> {
+export async function openInPage(page: Page, book: Uint8Array, options: { appearance?: Partial<Appearance>; position?: Position; body?: string; fontDelay?: number; state?: string } = {}): Promise<string[]> {
   const requests: string[] = [];
   await page.route('**/*', async route => {
     const url = new URL(route.request().url());
@@ -61,7 +69,7 @@ export async function openInPage(page: Page, book: Uint8Array, options: { appear
     return route.fulfill({
       contentType: 'text/html; charset=utf-8',
       body: `<!DOCTYPE html><html><head><meta http-equiv="Content-Security-Policy" content="${contentSecurityPolicy('n', ORIGIN)}"><link rel="stylesheet" href="/main.css"></head>
-<body ${options.body ?? ''} data-fonts="${ORIGIN}/fonts" data-strings='${JSON.stringify(strings)}'><script nonce="n">window.sent = []; window.acquireVsCodeApi = () => ({ getState: () => undefined, setState: () => undefined, postMessage: m => { sent.push(m); if (m.type === 'opened') window.postMessage({ type: 'position', position: ${JSON.stringify(options.position ?? null)} }); } });</script><script nonce="n" src="/main.js"></script></body></html>`,
+<body ${options.body ?? ''} data-fonts="${ORIGIN}/fonts" data-strings='${JSON.stringify(strings)}'><script nonce="n">window.sent = []; window.acquireVsCodeApi = () => ({ getState: () => (${options.state || 'undefined'}), setState: () => undefined, postMessage: m => { sent.push(m); if (m.type === 'opened') window.postMessage({ type: 'position', position: ${JSON.stringify(options.position ?? null)} }); } });</script><script nonce="n" src="/main.js"></script></body></html>`,
     });
   });
   await page.goto(ORIGIN);

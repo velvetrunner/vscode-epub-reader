@@ -3,6 +3,7 @@ import type { Appearance } from '../shared/appearance';
 import type { Book } from './book';
 import { isDark } from './color';
 import { fontFaces } from './fonts';
+import { highlightCss } from './highlight';
 import { markLineArt } from './images';
 import { MathLayout } from './math';
 import { currentPalette, fixColors, type Palette } from './palette';
@@ -64,7 +65,7 @@ export class BookStyle {
   apply(appearance: Appearance, page: Geometry): void {
     const palette = currentPalette(appearance.palette);
     for (const [name, value] of Object.entries(variables(appearance, palette, page))) this.#root.style.setProperty(name, value);
-    const css = this.book.fixedLayout ? fixedCss : forcedCss(appearance, palette, page, !this.book.hasFonts);
+    const css = `${this.book.fixedLayout ? fixedCss : forcedCss(appearance, palette, page, !this.book.hasFonts)}\n${highlightCss(palette)}`;
     if (this.#forced.textContent !== css) this.#forced.textContent = css;
     const key = [appearance.size, appearance.font, page.columnWidth, this.#fontsLoaded].join();
     if (this.#math.layout(key, page.columnWidth)) this.#fixColors(palette);

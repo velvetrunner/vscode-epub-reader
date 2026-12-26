@@ -61,6 +61,11 @@ export class NotePopup {
     return !this.#element.hidden;
   }
 
+  /** The document of the open note. */
+  get document(): Document | null {
+    return this.#frame?.contentDocument ?? null;
+  }
+
   /** Resolves to false when the target does not look like a note, so the link has to be followed. */
   async open({ target, label, sure, at }: NoteRequest, appearance: Appearance): Promise<boolean> {
     this.#clear();

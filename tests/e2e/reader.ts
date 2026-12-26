@@ -42,6 +42,24 @@ export async function checkReader(window: Page): Promise<void> {
   await expect(page.getByRole('treeitem', { name: 'Глава първа' })).toBeFocused();
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(page.getByRole('tree')).toBeHidden();
+
+  // The keys of the search work from the book, and the focus stays in the field.
+  await book.locator('h1').click();
+  await window.keyboard.press('ControlOrMeta+f');
+  const field = page.getByRole('searchbox', { name: 'Search the whole book' });
+  await expect(field).toBeFocused();
+  await window.waitForTimeout(500);
+  await expect(field).toBeFocused();
+  await field.fill('глава');
+  await window.keyboard.press('Enter');
+  // The editor of the test is narrow, so the panel closes and the match stays marked.
+  await expect(field).toBeHidden();
+  const marked = () => book.evaluate(() => String([...(CSS.highlights.get('reader-current') ?? [])][0] ?? ''));
+  await expect.poll(marked).toBe('Глава');
+  await window.keyboard.press('Escape');
+  await expect.poll(marked).toBe('');
+  await window.keyboard.press('F3');
+  await expect.poll(marked).toBe('Глава');
 }
 
 /** VS Code keeps the position and the appearance after the book is closed. */
