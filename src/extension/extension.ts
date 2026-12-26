@@ -1,0 +1,20 @@
+import * as vscode from 'vscode';
+import { EpubEditorProvider } from './epubEditor';
+
+export function activate(context: vscode.ExtensionContext): void {
+  context.subscriptions.push(
+    vscode.window.registerCustomEditorProvider(EpubEditorProvider.viewType, new EpubEditorProvider(context.extensionUri)),
+    vscode.commands.registerCommand('epubReader.openFile', openFile),
+  );
+}
+
+async function openFile(): Promise<void> {
+  const picked = await vscode.window.showOpenDialog({
+    canSelectMany: true,
+    openLabel: vscode.l10n.t('Open book'),
+    filters: { [vscode.l10n.t('EPUB books')]: ['epub'] },
+  });
+  for (const uri of picked ?? []) {
+    await vscode.commands.executeCommand('vscode.openWith', uri, EpubEditorProvider.viewType, { preview: false });
+  }
+}
