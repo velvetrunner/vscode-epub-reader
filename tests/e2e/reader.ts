@@ -52,11 +52,11 @@ export async function checkReader(window: Page): Promise<void> {
   await expect(field).toBeFocused();
   await field.fill('глава');
   await window.keyboard.press('Enter');
-  // The editor of the test is narrow, so the panel closes and the match stays marked.
-  await expect(field).toBeHidden();
   const marked = () => book.evaluate(() => String([...(CSS.highlights.get('reader-current') ?? [])][0] ?? ''));
   await expect.poll(marked).toBe('Глава');
+  // In a narrow editor the panel is already closed and Escape goes to the book. Both ways remove the marks.
   await window.keyboard.press('Escape');
+  await expect(field).toBeHidden();
   await expect.poll(marked).toBe('');
   await window.keyboard.press('F3');
   await expect.poll(marked).toBe('Глава');
