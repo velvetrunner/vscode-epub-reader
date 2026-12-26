@@ -2,7 +2,7 @@
 
 A distraction-free EPUB reader for books in Latin script, Bulgarian Cyrillic and Indic scripts, and for books with MathML. It runs in VS Code on the desktop and in the browser.
 
-**Status:** early development. The reader shows a book as pages (one or two columns) or as a scroll, has a table of contents, opens notes over the page, and remembers the place. Better formulas and search are next; the plan is in [docs/adr](docs/adr/README.md).
+**Status:** early development. The reader shows a book as pages (one or two columns) or as a scroll, has a table of contents, opens notes over the page, shows formulas, and remembers the place. Search is next; the plan is in [docs/adr](docs/adr/README.md).
 
 ## Read
 
@@ -12,7 +12,6 @@ A distraction-free EPUB reader for books in Latin script, Bulgarian Cyrillic and
 | `Space`, `Shift+Space`, `Page Down`, `Page Up` | next, previous page | next, previous screen |
 | `Home` `End` | start, end of the chapter | start, end of the chapter |
 | `Ctrl+Home` `Ctrl+End` | start, end of the book | start, end of the book |
-
 | `Ctrl+Shift+O` | table of contents | table of contents |
 | `Esc` | close the note | close the note |
 
@@ -21,6 +20,8 @@ The mouse wheel and a click in the side margin also turn the page. *EPUB: Appear
 A book without its own fonts uses the font chosen there. A book with fonts keeps them, unless *Replace the typography of the book* is on. Colors that are hard to read on the chosen background get a darker or lighter shade.
 
 The table of contents is a tree beside the book that follows the reading. Footnotes and endnotes open over the page. The reader recognizes them by the EPUB and ARIA markup, and by plain superscript links. `<aside>` footnotes are left out of the main text.
+
+Formulas use STIX Two Math. The browser shows MathML itself, and the [polyfills of the W3C](https://github.com/w3c/mathml-polyfills) add what it lacks. TeX becomes MathML where a book marks it as a formula: in an element for formulas, or in a chapter that loads MathJax or KaTeX. A formula that is too wide gets smaller, or scrolls sideways with `Shift` and the wheel, or with `Tab` and the arrow keys.
 
 A screen reader hears the printed page, the chapter and the percent after each page turn, a new chapter while scrolling, and the text of an opened note.
 

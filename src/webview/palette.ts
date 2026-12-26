@@ -75,7 +75,8 @@ export function fixColors(doc: Document, palette: Palette): void {
     let background = under;
     let drop = false;
     const own = parseColor(style.backgroundColor);
-    if (own && own[3] > 0) {
+    // A background in the color of the text draws a line, as in formulas that cancel something.
+    if (own && own[3] > 0 && style.backgroundColor !== style.color) {
       const color = mix(under, [own[0], own[1], own[2]], own[3]);
       if (dark && !isDark(color)) drop = true;
       else background = color;

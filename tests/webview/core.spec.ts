@@ -148,6 +148,17 @@ test('links inside the book lead to the chapter and the place', async ({ page })
   await expect(book(page).locator('h1')).toHaveText('Първа');
 });
 
+test('a link clicked while the fonts still load is followed', async ({ page }) => {
+  await openInPage(page, customBook({
+    items: [
+      { path: 'c1.xhtml', data: xhtml('1', '<h1>Първа</h1><a id="go" href="c2.xhtml">напред</a>') },
+      { path: 'c2.xhtml', data: xhtml('2', '<h1>Втора</h1>') },
+    ],
+  }), { fontDelay: 700 });
+  await book(page).locator('#go').click();
+  await expect(book(page).locator('h1')).toHaveText('Втора');
+});
+
 test('the keys change the chapter in the reading order', async ({ page }) => {
   const tall = '<div style="height: 3000px"></div><p id="end">край</p>';
   await openInPage(page, customBook({
