@@ -229,3 +229,22 @@ test('the note leaves out the line above the list of notes', async ({ page }) =>
   await book(page).locator('#r4').click();
   await expect(note(page).locator('.notes')).toHaveCSS('border-top-width', '0px');
 });
+
+test('the contents and the options keep the focus when VS Code takes it back after a click', async ({ page }) => {
+  await open(page);
+  // What VS Code does after a click on a button in its title bar.
+  const takeBack = () =>
+    page.evaluate(() => {
+      (document.activeElement as HTMLElement).blur();
+      window.dispatchEvent(new Event('focus'));
+    });
+  await tell(page, { type: 'toggleContents' });
+  await expect(item(page, 'Начало')).toBeFocused();
+  await takeBack();
+  await expect(item(page, 'Начало')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await tell(page, { type: 'showAppearance' });
+  await expect(page.locator('dialog :focus')).toBeAttached();
+  await takeBack();
+  await expect(page.locator('dialog :focus')).toBeAttached();
+});
