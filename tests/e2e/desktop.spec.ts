@@ -3,14 +3,15 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { _electron, expect, test } from '@playwright/test';
 import { downloadAndUnzipVSCode } from '@vscode/test-electron';
-import { plainBook } from '../fixtures/books';
-import { bookFrame, checkReader } from './reader';
+import { longBook, plainBook } from '../fixtures/books';
+import { bookFrame, checkMemory, checkReader } from './reader';
 
 test('desktop: opens a book in a restricted workspace', async () => {
   const executablePath = process.env['VSCODE_EXECUTABLE'] ?? (await downloadAndUnzipVSCode(process.env['VSCODE_VERSION'] ?? 'stable'));
   const root = mkdtempSync(path.join(tmpdir(), 'epub-'));
   const file = path.join(root, 'книга.epub');
   writeFileSync(file, plainBook());
+  writeFileSync(path.join(root, 'дълга.epub'), longBook());
 
   // No --disable-workspace-trust: the folder is unknown, so VS Code opens it in Restricted Mode.
   const app = await _electron.launch({
@@ -35,6 +36,7 @@ test('desktop: opens a book in a restricted workspace', async () => {
     await book.locator('#styled').click({ clickCount: 3 });
     await window.keyboard.press('Control+c');
     await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toContain('Железният път');
+    await checkMemory(window, 'дълга.epub');
     await window.screenshot({ path: 'test-results/desktop.png' });
   } finally {
     await app.close();

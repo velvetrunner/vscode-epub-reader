@@ -37,12 +37,12 @@ async function expectWideFont(page: Page): Promise<void> {
 test.describe('fonts', () => {
   test('IDPF obfuscation', async ({ page }) => {
     const identifier = 'urn:uuid:6f1b1c52-1f0f-4c37-9c0e-0a7a1b0f0001';
-    await openInPage(page, fontBook(` ${identifier}\n`, IDPF, createHash('sha1').update(identifier).digest(), 1040));
+    await openInPage(page, fontBook(` ${identifier}\n`, IDPF, createHash('sha1').update(identifier).digest(), 1040), { appearance: { size: 100 } });
     await expectWideFont(page);
   });
   for (const uuid of ['6f1b1c52-1f0f-4c37-9c0e-0a7a1b0f0001', '6F1B1C52-1F0F-4C37-9C0E-0A7A1B0F0001']) {
     test(`Adobe obfuscation, identifier ${uuid}`, async ({ page }) => {
-      await openInPage(page, fontBook(`urn:uuid:${uuid}`, ADOBE, Buffer.from(uuid.replaceAll('-', ''), 'hex'), 1024));
+      await openInPage(page, fontBook(`urn:uuid:${uuid}`, ADOBE, Buffer.from(uuid.replaceAll('-', ''), 'hex'), 1024), { appearance: { size: 100 } });
       await expectWideFont(page);
     });
   }

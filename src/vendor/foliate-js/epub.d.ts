@@ -28,6 +28,7 @@ export class EPUB {
   readonly toc?: TocItem[] | null;
   readonly pageList?: TocItem[] | null;
   readonly sections: Section[];
-  readonly metadata: { title?: string | Record<string, string>; language?: string | string[]; identifier?: string };
+  readonly metadata: { title?: string | Record<string, string>; language?: string | string[]; identifier?: string | { scheme: string; value: string } };
+  readonly rendition: { layout?: string };
   isExternal(href: string): boolean;
 }

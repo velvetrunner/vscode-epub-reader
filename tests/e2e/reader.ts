@@ -1,14 +1,14 @@
 import { expect, type Frame, type Page } from '@playwright/test';
 
 /** Finds the book's frame: VS Code nests the webview page two frames deep, and the book is one deeper. */
-export async function bookFrame(window: Page): Promise<Frame> {
+export async function bookFrame(window: Page, heading = 'Глава първа'): Promise<Frame> {
   let found: Frame | undefined;
   await expect
     .poll(
       async () => {
         for (const frame of window.frames()) {
           if (!frame.url().startsWith('blob:')) continue;
-          if (await frame.locator('h1').count().catch(() => 0)) found = frame;
+          if (await frame.locator('h1', { hasText: heading }).count().catch(() => 0)) found = frame;
         }
         return !!found;
       },
@@ -32,4 +32,38 @@ export async function checkReader(window: Page): Promise<void> {
   await expect(window.locator('.quick-input-widget')).toBeVisible();
   await window.keyboard.press('Escape');
   await expect(window.locator('.quick-input-widget')).toBeHidden();
+
+  // The reader's own font arrives from the extension's folder.
+  await expect.poll(() => book.evaluate(() => [...document.fonts].some(font => /Reader Serif/.test(font.family) && font.status === 'loaded'))).toBe(true);
+  await expect(window.locator('.statusbar')).toContainText('100%');
+}
+
+/** VS Code keeps the position and the appearance after the book is closed. */
+export async function checkMemory(window: Page, file: string): Promise<void> {
+  const entry = window.getByRole('treeitem', { name: file });
+  const tab = window.getByRole('tab', { name: file });
+  const progress = window.locator('.statusbar').getByText(/^\d+%$/);
+  await entry.dblclick();
+  await expect((await bookFrame(window, 'Дълга глава')).locator('h1')).toBeInViewport();
+  const start = await progress.textContent();
+  await window.keyboard.press('PageDown');
+  await window.keyboard.press('PageDown');
+  await window.keyboard.press('PageDown');
+  await expect(progress).not.toHaveText(start!);
+
+  await window.getByRole('button', { name: 'Appearance…' }).click();
+  const panel = window.frameLocator('iframe.webview.ready').frameLocator('iframe[title]').first();
+  const dialog = panel.getByRole('dialog', { name: 'Appearance' });
+  await dialog.getByRole('radio', { name: 'Sepia' }).click();
+  await window.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  const place = await progress.textContent();
+
+  await tab.click({ button: 'middle' });
+  await expect(tab).toBeHidden();
+  await entry.dblclick();
+  const book = await bookFrame(window, 'Дълга глава');
+  await expect(book.locator('html')).toHaveCSS('background-color', 'rgb(246, 236, 217)');
+  await expect(book.locator('h1')).not.toBeInViewport();
+  await expect(progress).toHaveText(place!);
 }

@@ -2,7 +2,20 @@
 
 A distraction-free EPUB reader for books in Latin script, Bulgarian Cyrillic and Indic scripts, and for books with MathML. It runs in VS Code on the desktop and in the browser.
 
-**Status:** early development. The current version opens a book, shows one chapter at a time and follows the links inside it. The left and right arrow keys change the chapter; Space and Page Up/Down do so at its edges. The plan is in [docs/adr](docs/adr/README.md).
+**Status:** early development. The reader shows a book as pages (one or two columns) or as a scroll, follows its links, and remembers the place. A table of contents, notes, formulas and search are next; the plan is in [docs/adr](docs/adr/README.md).
+
+## Read
+
+| Key | Pages | Scrolling |
+| --- | --- | --- |
+| `→` `←` | next, previous page | next, previous chapter |
+| `Space`, `Shift+Space`, `Page Down`, `Page Up` | next, previous page | next, previous screen |
+| `Home` `End` | start, end of the chapter | start, end of the chapter |
+| `Ctrl+Home` `Ctrl+End` | start, end of the book | start, end of the book |
+
+The mouse wheel and a click in the side margin also turn the page. *EPUB: Appearance…* in the Command Palette, or the button in the title bar of the editor, opens the options for colors, layout, text size and fonts. They apply to all books.
+
+A book without its own fonts uses the font chosen there. A book with fonts keeps them, unless *Replace the typography of the book* is on. Colors that are hard to read on the chosen background get a darker or lighter shade.
 
 ## Develop
 

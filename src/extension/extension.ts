@@ -2,8 +2,10 @@ import * as vscode from 'vscode';
 import { EpubEditorProvider } from './epubEditor';
 
 export function activate(context: vscode.ExtensionContext): void {
+  const provider = new EpubEditorProvider(context);
   context.subscriptions.push(
-    vscode.window.registerCustomEditorProvider(EpubEditorProvider.viewType, new EpubEditorProvider(context.extensionUri)),
+    vscode.window.registerCustomEditorProvider(EpubEditorProvider.viewType, provider),
+    vscode.commands.registerCommand('epubReader.appearance', () => provider.showAppearance()),
     vscode.commands.registerCommand('epubReader.openFile', openFile),
   );
 }

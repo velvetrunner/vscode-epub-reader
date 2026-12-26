@@ -85,3 +85,10 @@ export function customBook(options: {
 export function encryptionXml(entries: { path: string; algorithm: string }[]): Uint8Array {
   return strToU8(`<encryption xmlns="urn:oasis:names:tc:opendocument:xmlns:container" xmlns:enc="http://www.w3.org/2001/04/xmlenc#">${entries.map(e => `<enc:EncryptedData><enc:EncryptionMethod Algorithm="${e.algorithm}"/><enc:CipherData><enc:CipherReference URI="${encodeURI(e.path)}"/></enc:CipherData></enc:EncryptedData>`).join('')}</encryption>`);
 }
+
+/** A book of several pages, to check what VS Code remembers. */
+export const longBook = () =>
+  customBook({
+    metadata: '<dc:identifier id="id">long</dc:identifier><dc:title>Дълга книга</dc:title><dc:language>bg</dc:language>',
+    items: [{ path: 'c1.xhtml', data: xhtml('Дълга', `<h1>Дълга глава</h1>${Array.from({ length: 200 }, (_, i) => `<p>${i}. ${'Железният път към Витоша. '.repeat(12)}</p>`).join('')}`) }],
+  });

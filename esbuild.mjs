@@ -1,3 +1,4 @@
+import { cpSync } from 'node:fs';
 import { build, context } from 'esbuild';
 
 const production = process.argv.includes('--production');
@@ -24,6 +25,8 @@ const targets = [
     target: 'es2023',
   },
 ];
+
+cpSync('assets/fonts', 'dist/fonts', { recursive: true });
 
 if (process.argv.includes('--watch')) {
   await Promise.all(targets.map(async t => (await context(t)).watch()));

@@ -1,5 +1,6 @@
 import { EPUB, type Section } from '../vendor/foliate-js/epub';
 import { Archive, decodePath } from './archive';
+import { adaptCss } from './bookCss';
 import { bookLanguage, ensureLanguage } from './language';
 import { protectionName, readEncryption } from './protection';
 import { sanitizeDocument } from './sanitize';
@@ -28,10 +29,21 @@ const CHAPTER_ALIASES = new Set(['text/x-oeb1-document', 'application/xml', 'tex
 export class Book {
   readonly title: string;
   readonly language: string | null;
+  /** The book brings its own fonts. */
+  readonly hasFonts: boolean;
+  /** Every page of the book is a picture or a fixed arrangement. */
+  readonly fixedLayout: boolean;
 
-  private constructor(readonly epub: EPUB) {
+  private constructor(
+    readonly epub: EPUB,
+    /** The same book gets the same key each time, also when its file is moved or renamed. */
+    readonly key: string,
+    private readonly present: (section: Section) => boolean,
+  ) {
     this.title = localized(epub.metadata.title) || 'EPUB';
     this.language = bookLanguage(epub.metadata.language);
+    this.hasFonts = epub.resources.manifest.some(item => /font|opentype/i.test(item.mediaType ?? '') || /\.(ttf|otf|woff2?)$/i.test(item.href));
+    this.fixedLayout = epub.rendition.layout === 'pre-paginated';
     epub.transformTarget.addEventListener('load', event => {
       const { detail } = event as CustomEvent<{ isScript: boolean; allow: boolean }>;
       if (detail.isScript) detail.allow = false;
@@ -40,6 +52,7 @@ export class Book {
       const { detail } = event as CustomEvent<{ data: unknown; type: string }>;
       const type = detail.type;
       if (MARKUP.has(type)) detail.data = Promise.resolve(detail.data).then(data => this.prepare(String(data), type));
+      if (type === 'text/css' && !this.fixedLayout) detail.data = Promise.resolve(detail.data).then(data => adaptCss(String(data)));
       // The text is already decoded, so an encoding declared inside it no longer applies.
       if (MARKUP.has(type) || type === 'text/css') detail.type = `${type}; charset=utf-8`;
     });
@@ -77,11 +90,18 @@ export class Book {
       if (chapters.has(item.href) && CHAPTER_ALIASES.has(item.mediaType ?? '')) item.mediaType = XHTML;
     }
     if (!epub.sections.some(section => archive.has(section.id))) throw new BookError('invalid', 'no chapters');
-    return new Book(epub);
+    return new Book(epub, await bookKey(epub, archive), section => archive.has(section.id));
+  }
+
+  /** The chapters in the reading order, without those that the file lacks. */
+  get readingOrder(): Section[] {
+    const present = this.epub.sections.filter(this.present);
+    const linear = present.filter(section => section.linear !== 'no');
+    return linear.length ? linear : present;
   }
 
   firstSection(): Section {
-    const section = this.epub.sections.find(s => s.linear !== 'no') ?? this.epub.sections[0];
+    const [section] = this.readingOrder;
     if (!section) throw new BookError('invalid', 'no chapters');
     return section;
   }
@@ -89,15 +109,22 @@ export class Book {
   /** The next (1) or previous (-1) chapter in the reading order, or null at the end of the book. */
   neighbour(from: Section, step: 1 | -1): Section | null {
     const { sections } = this.epub;
+    const order = new Set(this.readingOrder);
     for (let i = sections.indexOf(from) + step; i >= 0 && i < sections.length; i += step) {
-      if (sections[i]?.linear !== 'no') return sections[i] ?? null;
+      const section = sections[i];
+      if (section && order.has(section)) return section;
     }
     return null;
   }
 
   /** Where a link inside the book leads, or null when its target is not a chapter. */
   resolve(from: Section, href: string): Target | null {
-    const [path = '', fragment = ''] = from.resolveHref(href).split('#');
+    return this.locate(from.resolveHref(href));
+  }
+
+  /** The chapter and place of a path from the root of the book, as the table of contents gives them. */
+  locate(href: string): Target | null {
+    const [path = '', fragment = ''] = href.split('#');
     const section = this.epub.sections.find(s => s.id === path) ?? this.epub.sections.find(s => s.id === decodePath(path));
     return section ? { section, fragment: decodePath(fragment) } : null;
   }
@@ -105,6 +132,10 @@ export class Book {
   private prepare(markup: string, type: string): string {
     const doc = new DOMParser().parseFromString(markup, type as DOMParserSupportedType);
     sanitizeDocument(doc);
+    if (!this.fixedLayout) {
+      for (const style of doc.querySelectorAll('style')) style.textContent = adaptCss(style.textContent ?? '');
+      for (const element of doc.querySelectorAll('[style]')) element.setAttribute('style', adaptCss(element.getAttribute('style') ?? ''));
+    }
     if (type !== 'image/svg+xml') ensureLanguage(doc, this.language);
     return type === 'text/html' ? `<!DOCTYPE html>${doc.documentElement.outerHTML}` : new XMLSerializer().serializeToString(doc);
   }
@@ -122,6 +153,16 @@ async function containerOf(archive: Archive): Promise<string> {
   rootfile.setAttribute('media-type', 'application/oebps-package+xml');
   doc.documentElement.append(rootfile);
   return new XMLSerializer().serializeToString(doc);
+}
+
+async function bookKey(epub: EPUB, archive: Archive): Promise<string> {
+  const { identifier } = epub.metadata;
+  const id = (typeof identifier === 'object' ? identifier.value : identifier)?.trim();
+  // The title tells apart the books of careless tools that give all of them the same identifier.
+  if (id) return `${id}|${localized(epub.metadata.title)}`;
+  const opf = archive.names().find(name => /\.opf$/i.test(name)) ?? '';
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode((await archive.text(opf)) ?? ''));
+  return `sha256:${Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('')}`;
 }
 
 /** foliate-js gives a string, or a map from language to string. */
