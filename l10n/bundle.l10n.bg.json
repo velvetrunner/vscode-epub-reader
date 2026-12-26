@@ -34,5 +34,11 @@
   "From the system": "От системата",
   "Replace the typography of the book": "Замени типографията на книгата",
   "Use this font and line height also where the book sets its own.": "Този шрифт и тази височина на реда важат и там, където книгата задава свои.",
-  "{0} em": "{0} em"
+  "{0} em": "{0} em",
+  "Contents": "Съдържание",
+  "This book has no table of contents.": "Книгата няма съдържание.",
+  "Note {0}": "Бележка {0}",
+  "Show in the book": "Покажи в книгата",
+  "Page {0}": "Страница {0}",
+  "Text size {0}%": "Размер на текста {0}%"
 }

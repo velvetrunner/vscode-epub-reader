@@ -1,31 +1,41 @@
 import type { Appearance } from '../shared/appearance';
-import type { Position, Progress } from '../shared/protocol';
-import type { Section } from '../vendor/foliate-js/epub';
+import type { Position, Progress, Strings } from '../shared/protocol';
+import type { Section, TocItem } from '../vendor/foliate-js/epub';
 import { anchorRect, cfiSection, firstVisible, fromCfi, toCfi } from './anchor';
-import type { Book } from './book';
-import { fontFaces } from './fonts';
+import type { Book, Target } from './book';
+import { BookStyle } from './bookStyle';
 import { forwardKeys } from './keys';
-import { currentPalette, fixColors } from './palette';
+import { findFragment, flatten, Marks } from './marks';
+import { NotePopup } from './notePopup';
+import { noteReference } from './notes';
+import { currentPalette } from './palette';
 import { BookProgress } from './progress';
-import { defaultCss, forcedCss, variables, type Geometry } from './readerCss';
+import type { Geometry } from './readerCss';
+import { SANDBOX } from './sandbox';
 
-/**
- * WebKit does not dispatch events in a frame without allow-scripts (https://bugs.webkit.org/show_bug.cgi?id=218086).
- * There the CSP and the sanitizer alone keep the book's scripts from running.
- */
-const isWebKit = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium/.test(navigator.userAgent);
-
-const XHTML = 'http://www.w3.org/1999/xhtml';
 /** Two columns need at least this many ems each. */
 const NARROWEST_COLUMN = 18;
 
 /** A place in the current chapter: a text position, or a part of the chapter from 0 to 1. */
 type Anchor = Range | number;
 
+/** Why the place changed: a page turn or a jump, a scroll, or something that needs no message, such as opening the book or a new size of the window. */
+export type Reason = 'turn' | 'scroll' | 'silent';
+
+export interface Location extends Progress {
+  /** The entry of the table of contents for this place. */
+  readonly entry: TocItem | null;
+}
+
 /** The isolated frame that shows one chapter of the book, as pages or as a scroll. */
 export class BookFrame {
   readonly element = document.createElement('iframe');
   readonly #progress: BookProgress;
+  readonly #pageList: Marks<string>;
+  readonly #contents: Marks<TocItem>;
+  readonly #note: NotePopup;
+  /** Where to return when the note is closed. */
+  #reference: HTMLElement | undefined;
   #section: Section | undefined;
   #anchor: Anchor = 0;
   #page = 0;
@@ -34,8 +44,7 @@ export class BookFrame {
   /** The scroll offset that the reader itself set, to tell it from a scroll by the person or the browser. */
   #expected = 0;
   #busy = false;
-  #defaults: HTMLStyleElement | undefined;
-  #forced: HTMLStyleElement | undefined;
+  #style: BookStyle | undefined;
   #lastWheel = 0;
   #lastWheelTurn = 0;
   #scrollTimer: ReturnType<typeof setTimeout> | undefined;
@@ -44,42 +53,75 @@ export class BookFrame {
     private readonly book: Book,
     private appearance: Appearance,
     private readonly fonts: string,
-    private readonly events: { openExternal(url: string): void; moved(progress: Progress): void },
+    private readonly stage: HTMLElement,
+    strings: Strings,
+    private readonly events: {
+      openExternal(url: string): void;
+      moved(location: Location, reason: Reason): void;
+      noteOpened(text: string, language: string | null): void;
+    },
   ) {
     this.#progress = new BookProgress(book);
+    this.#pageList = new Marks(book, flatten(book.epub.pageList).flatMap(({ label, href }) => (label?.trim() ? [[href, label.trim()] as const] : [])));
+    this.#contents = new Marks(book, flatten(book.epub.toc).map(item => [item.href, item] as const));
+    this.#note = new NotePopup(stage, book, fonts, strings, {
+      opened: events.noteOpened,
+      closed: () => this.focus(),
+      follow: target => this.#goTo(target),
+      openExternal: events.openExternal,
+    });
     this.element.className = 'book';
     this.element.title = book.title;
-    this.element.setAttribute('sandbox', isWebKit ? 'allow-same-origin allow-scripts' : 'allow-same-origin');
+    this.element.setAttribute('sandbox', SANDBOX);
     new MutationObserver(() => this.#applyColors()).observe(document.body, { attributeFilter: ['class'] });
     // The variables of the theme change on the root element.
     new MutationObserver(() => this.#applyColors()).observe(document.documentElement, { attributeFilter: ['style'] });
-    new ResizeObserver(() => this.#layout()).observe(document.body);
-    document.addEventListener('wheel', event => this.#onWheel(event), { passive: false });
+    new ResizeObserver(() => {
+      this.#note.close();
+      this.#layout();
+    }).observe(stage);
+    stage.addEventListener('wheel', event => this.#onWheel(event), { passive: false });
     document.addEventListener('keydown', event => {
       // Keys from the book arrive here too, as copies for VS Code.
       if (event.isTrusted && event.target === document.body) this.#onKey(event);
     });
-    document.addEventListener('click', event => {
-      if (event.target === document.body) this.#onMargin(event.clientX < innerWidth / 2 ? -1 : 1);
+    stage.addEventListener('click', event => {
+      if (event.target === stage) this.#onMargin(event.offsetX < stage.clientWidth / 2 ? -1 : 1);
     });
+  }
+
+  /** Puts the focus in the book, or in the open note. A closed note gives it back to its reference. */
+  focus(): void {
+    if (this.#note.isOpen) return;
+    this.element.focus();
+    const reference = this.#reference;
+    this.#reference = undefined;
+    if (reference?.ownerDocument === this.#doc) reference.focus({ preventScroll: true });
+  }
+
+  /** Follows an entry of the table of contents. */
+  open(href: string): void {
+    const target = this.book.locate(href);
+    if (target) this.#goTo(target);
   }
 
   /** Shows the stored position, or the start of the book. */
   async restore(position: Position | null): Promise<void> {
     const section = position && cfiSection(position.cfi, this.book.readingOrder);
     if (section) {
-      await this.#show(section, doc => fromCfi(doc, section, position.cfi) ?? this.#progress.place(position.fraction).within);
+      await this.#show(section, doc => fromCfi(doc, section, position.cfi) ?? this.#progress.place(position.fraction).within, 'silent');
     } else if (position?.fraction) {
       const place = this.#progress.place(position.fraction);
-      await this.#show(place.section, () => place.within);
+      await this.#show(place.section, () => place.within, 'silent');
     } else {
-      await this.#show(this.book.firstSection(), () => 0);
+      await this.#show(this.book.firstSection(), () => 0, 'silent');
     }
   }
 
   async setAppearance(appearance: Appearance): Promise<void> {
     this.appearance = appearance;
-    await this.#applyFonts();
+    this.#note.close();
+    await this.#style?.applyFonts(appearance);
     this.#layout();
     this.#applyColors();
   }
@@ -92,7 +134,7 @@ export class BookFrame {
     return this.appearance.flow === 'pages' && !this.book.fixedLayout;
   }
 
-  async #show(section: Section, find: (doc: Document) => Anchor): Promise<boolean> {
+  async #show(section: Section, find: (doc: Document) => Anchor, reason: Reason = 'turn'): Promise<boolean> {
     if (this.#busy) return false;
     if (section !== this.#section) {
       this.#busy = true;
@@ -108,7 +150,7 @@ export class BookFrame {
     if (!doc) return false;
     this.#anchor = find(doc);
     this.#toAnchor();
-    this.#report();
+    this.#report(reason);
     this.element.classList.remove('loading');
     return true;
   }
@@ -133,50 +175,23 @@ export class BookFrame {
     doc.addEventListener('scroll', () => this.#onScroll());
     doc.addEventListener('focusin', event => this.#onFocus(event));
 
-    this.#defaults = doc.createElementNS(XHTML, 'style') as HTMLStyleElement;
-    this.#forced = doc.createElementNS(XHTML, 'style') as HTMLStyleElement;
-    const head = doc.head ?? doc.documentElement;
-    if (!this.book.fixedLayout) head.prepend(this.#defaults);
-    head.append(this.#forced);
+    this.#style = new BookStyle(this.book, doc, this.fonts);
     this.#anchor = 0;
-    this.#layout();
-    this.#scaleRoot(doc);
-    await this.#applyFonts();
-    this.#layout();
-    // Fonts load only when some text needs them, which is after the first layout.
-    await Promise.race([doc.fonts.ready, new Promise(resolve => setTimeout(resolve, 1000))]);
-    this.#layout();
+    await this.#style.prepare(this.appearance, () => this.#layout());
     doc.fonts.addEventListener('loadingdone', () => {
       if (this.#doc === doc) this.#layout();
     });
     this.#applyColors();
   }
 
-  async #applyFonts(): Promise<void> {
-    if (this.book.fixedLayout) return;
-    const faces = await fontFaces(this.fonts, this.appearance);
-    const css = defaultCss(faces);
-    if (this.#defaults && this.#defaults.textContent !== css) this.#defaults.textContent = css;
-  }
-
-  /** A root size such as 62.5% is the base of the book's rem units, so keep it and only scale it. */
-  #scaleRoot(doc: Document): void {
-    if (this.book.fixedLayout) return;
-    const { style } = doc.documentElement;
-    style.setProperty('--reader-scale', '1');
-    const size = parseFloat(getComputedStyle(doc.documentElement).fontSize);
-    style.setProperty('font-size', `calc(${size}px * var(--reader-scale))`, 'important');
-    style.setProperty('--reader-scale', String(this.appearance.size / 100));
-  }
-
   /** Fits the pages into the editor and returns to the same text. */
   #layout(): void {
     const doc = this.#doc;
-    const { clientWidth: width, clientHeight: height } = document.body;
-    if (!doc || !this.#forced || width < 50 || height < 50) return;
+    const { clientWidth: width, clientHeight: height } = this.stage;
+    if (!doc || !this.#style || width < 50 || height < 50) return;
     const page = (this.#geometry = this.#measure(width, height));
     this.element.style.width = `${page.width}px`;
-    this.#applyVariables(doc, page);
+    this.#style.apply(this.appearance, page);
     if (this.#paged) {
       const root = doc.documentElement;
       if (doc.body) root.style.direction = getComputedStyle(doc.body).direction;
@@ -188,6 +203,8 @@ export class BookFrame {
       root.style.setProperty('--reader-extent', `${this.#pages * page.width}px`);
     }
     this.#toAnchor();
+    // The same place is another part of the chapter when the number of pages changes.
+    if (!this.#busy) this.#report('silent');
   }
 
   #measure(width: number, height: number): Geometry {
@@ -203,28 +220,17 @@ export class BookFrame {
     return { flow, columnWidth, gap, side, edge, width: count * (columnWidth + gap), height };
   }
 
-  #applyVariables(doc: Document, page: Geometry): void {
-    const palette = currentPalette(this.appearance.palette);
-    for (const [name, value] of Object.entries(variables(this.appearance, palette, page))) doc.documentElement.style.setProperty(name, value);
-    const css = this.book.fixedLayout
-      ? 'html { background: var(--reader-background); }'
-      : forcedCss(this.appearance, palette, page, !this.book.hasFonts);
-    if (this.#forced && this.#forced.textContent !== css) this.#forced.textContent = css;
-  }
-
   #applyColors(): void {
     const palette = currentPalette(this.appearance.palette);
-    document.body.style.backgroundColor = `rgb(${palette.background.join(' ')})`;
-    const doc = this.#doc;
-    if (!doc || !this.#geometry) return;
-    this.#applyVariables(doc, this.#geometry);
-    if (!this.book.fixedLayout) fixColors(doc, palette);
+    this.stage.style.backgroundColor = `rgb(${palette.background.join(' ')})`;
+    if (this.#doc && this.#geometry) this.#style?.applyColors(this.appearance, this.#geometry);
   }
 
   // Movement
 
   /** The next or previous page or screen; at the edge of the chapter, the neighbouring chapter. */
   async #turn(step: 1 | -1): Promise<void> {
+    this.#note.close();
     const root = this.#doc?.scrollingElement;
     if (this.#busy || !root) return;
     if (this.#paged) {
@@ -245,11 +251,11 @@ export class BookFrame {
   }
 
   /** Remembers the text at the start of the page, after a move that the person made. */
-  #settle(): void {
+  #settle(reason: Reason = 'turn'): void {
     const doc = this.#doc;
     if (!doc) return;
     this.#anchor = this.#visibleStart(doc) ?? this.#start();
-    this.#report();
+    this.#report(reason);
   }
 
   #visibleStart(doc: Document): Range | null {
@@ -314,20 +320,25 @@ export class BookFrame {
     return Math.min(1, (root.scrollTop + root.clientHeight + 1) / root.scrollHeight);
   }
 
-  #report(): void {
+  #report(reason: Reason): void {
     const doc = this.#doc;
     if (!doc || !this.#section) return;
     const start = typeof this.#anchor === 'number' ? this.#visibleStart(doc) : this.#anchor;
-    this.events.moved({
+    const entry = start ? this.#contents.at(this.#section, doc, start) : null;
+    const location: Location = {
       cfi: start ? toCfi(this.#section, start) : '',
       fraction: this.#progress.fraction(this.#section, this.#within()),
-      page: start ? this.#progress.page(this.#section, doc, start) : null,
-    });
+      page: start ? this.#pageList.at(this.#section, doc, start) : null,
+      chapter: entry?.label?.trim() || null,
+      entry,
+    };
+    this.events.moved(location, reason);
   }
 
   // Input
 
   #onKey(event: KeyboardEvent): void {
+    if (event.key === 'Escape') this.#note.close();
     if (event.defaultPrevented || event.metaKey || event.altKey) return;
     const { key, shiftKey, ctrlKey } = event;
     if (ctrlKey) {
@@ -391,7 +402,7 @@ export class BookFrame {
     clearTimeout(this.#scrollTimer);
     const section = this.#section;
     this.#scrollTimer = setTimeout(() => {
-      if (section === this.#section && !this.#busy) this.#settle();
+      if (section === this.#section && !this.#busy) this.#settle('scroll');
     }, 100);
   }
 
@@ -408,7 +419,8 @@ export class BookFrame {
   #onClick(event: MouseEvent): void {
     const link = (event.target as Element | null)?.closest?.('a');
     const href = link?.getAttribute('href') ?? link?.getAttributeNS('http://www.w3.org/1999/xlink', 'href');
-    if (link && href) return this.#followLink(event, href);
+    if (link && href) return this.#followLink(event, link, href);
+    if (this.#note.isOpen) return this.#note.close();
     const { side = 0, width = 0 } = this.#geometry ?? {};
     if (event.target !== this.#doc?.documentElement) return;
     if (event.clientX < side) this.#onMargin(-1);
@@ -418,22 +430,41 @@ export class BookFrame {
   /** A click in the left or right margin turns the page. */
   #onMargin(side: 1 | -1): void {
     const doc = this.#doc;
+    if (this.#note.isOpen) return this.#note.close();
     if (!this.#paged || !doc || doc.getSelection()?.type === 'Range') return;
     void this.#turn(this.#isRtl(doc) ? (-side as 1 | -1) : side);
   }
 
-  /** The frame never navigates by itself: a link opens outside, or shows another chapter. */
-  #followLink(event: MouseEvent, href: string): void {
+  /** The frame never navigates by itself: a link opens outside, shows a note over the page, or shows another place. */
+  #followLink(event: MouseEvent, link: Element, href: string): void {
     event.preventDefault();
     if (this.book.epub.isExternal(href)) return this.events.openExternal(href);
+    const doc = this.#doc;
     const target = this.#section && this.book.resolve(this.#section, href);
-    if (!target) return;
+    if (!doc || !target) return;
+    const element = target.section === this.#section ? findFragment(doc, target.fragment) : null;
+    const kind = target.fragment ? noteReference(link, element) : null;
+    if (!kind) return this.#goTo(target);
+
+    const rect = [...link.getClientRects()].find(({ width, height }) => width && height) ?? link.getBoundingClientRect();
+    const at = new DOMRect(rect.x + this.element.offsetLeft, rect.y + this.element.offsetTop, rect.width, rect.height);
+    const label = link.textContent?.replace(/[[\]()\s]/g, '') || '*';
+    this.#reference = link as HTMLElement;
+    void this.#note.open({ target, label, sure: kind === 'sure', at }, this.appearance).then(shown => {
+      if (!shown) this.#goTo(target);
+    });
+  }
+
+  #goTo(target: Target): void {
+    this.#note.close();
+    this.#reference = undefined;
     void this.#show(target.section, doc => {
-      const element = target.fragment ? (doc.getElementById(target.fragment) ?? doc.getElementsByName(target.fragment)[0]) : null;
+      const element = findFragment(doc, target.fragment);
       if (!element) return 0;
       const range = doc.createRange();
       range.setStart(element, 0);
       return range;
     });
+    this.element.focus();
   }
 }

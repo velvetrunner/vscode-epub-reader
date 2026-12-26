@@ -8,6 +8,27 @@ body {
   background: var(--vscode-editor-background);
 }
 
+body {
+  display: flex;
+}
+
+.stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.announcer {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .status {
   margin: 0;
   padding: 2rem;
@@ -48,7 +69,7 @@ body {
   font: var(--vscode-font-size, 13px) / 1.5 var(--vscode-font-family, sans-serif);
 }
 
-:is(.vscode-dark, .vscode-high-contrast) .appearance {
+:is(.vscode-dark, .vscode-high-contrast) :is(.appearance, .contents) {
   color-scheme: dark;
 }
 
@@ -57,13 +78,15 @@ body {
   background: none;
 }
 
-.appearance header {
+.appearance header,
+.contents header {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 
-.appearance h2 {
+.appearance h2,
+.contents h2 {
   margin: 0;
   font-size: 1.15em;
   font-weight: 600;
@@ -129,12 +152,15 @@ body {
   accent-color: var(--vscode-focusBorder, var(--vscode-textLink-foreground));
 }
 
-.appearance :focus-visible {
+.appearance :focus-visible,
+.contents button:focus-visible,
+.note button:focus-visible {
   outline: 1px solid var(--vscode-focusBorder, currentColor);
   outline-offset: 2px;
 }
 
-.appearance .close {
+.close,
+.note button {
   padding: 4px 10px;
   color: var(--vscode-button-secondaryForeground, inherit);
   background: var(--vscode-button-secondaryBackground, transparent);
@@ -142,4 +168,134 @@ body {
   border-radius: 4px;
   font: inherit;
   cursor: pointer;
+}
+
+.contents {
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 300px;
+  height: 100%;
+  color: var(--vscode-sideBar-foreground, var(--vscode-foreground));
+  background: var(--vscode-sideBar-background, var(--vscode-editor-background));
+  border-right: 1px solid var(--vscode-sideBar-border, var(--vscode-contrastBorder, var(--vscode-widget-border, transparent)));
+  font: var(--vscode-font-size, 13px) / 1.5 var(--vscode-font-family, sans-serif);
+}
+
+.contents[hidden],
+.note[hidden] {
+  display: none;
+}
+
+.contents header {
+  padding: 10px 12px 8px 16px;
+}
+
+.contents > p {
+  margin: 0;
+  padding: 0 16px;
+}
+
+.contents ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contents [role='tree'] {
+  flex: 1;
+  padding-bottom: 12px;
+  overflow: auto;
+}
+
+.contents [role='group'] {
+  padding-left: 12px;
+}
+
+.contents [aria-expanded='false'] > [role='group'] {
+  display: none;
+}
+
+.contents [role='treeitem'] {
+  outline: none;
+}
+
+.contents .row {
+  display: flex;
+  padding: 3px 12px 3px 0;
+  cursor: pointer;
+}
+
+.contents .row:hover {
+  color: var(--vscode-list-hoverForeground, inherit);
+  background: var(--vscode-list-hoverBackground, transparent);
+}
+
+.contents [aria-current] > .row {
+  color: var(--vscode-list-inactiveSelectionForeground, inherit);
+  background: var(--vscode-list-inactiveSelectionBackground, transparent);
+  font-weight: 600;
+}
+
+.contents [role='treeitem']:focus-visible > .row {
+  outline: 1px solid var(--vscode-focusBorder, currentColor);
+  outline-offset: -1px;
+}
+
+.contents .marker {
+  flex: none;
+  width: 24px;
+  text-align: center;
+}
+
+.contents [aria-expanded='false'] > .row > .marker::before {
+  content: '›';
+}
+
+.contents [aria-expanded='true'] > .row > .marker::before {
+  content: '⌄';
+}
+
+/* A narrow editor has no room for both. */
+@media (max-width: 720px) {
+  .contents {
+    position: absolute;
+    z-index: 1;
+    width: min(320px, 100%);
+    box-shadow: 0 0 12px var(--vscode-widget-shadow, transparent);
+  }
+}
+
+.note {
+  box-sizing: border-box;
+  position: absolute;
+  overflow: hidden;
+  border: 1px solid var(--vscode-contrastBorder, color-mix(in srgb, currentColor 30%, transparent));
+  border-radius: 6px;
+  box-shadow: 0 2px 16px rgb(0 0 0 / 30%);
+}
+
+.note.loading {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.note iframe {
+  display: block;
+  width: 100%;
+  height: 0;
+  border: 0;
+  outline: none;
+}
+
+.note .buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 12px 10px;
+}
+
+.note button {
+  font: var(--vscode-font-size, 13px) / 1.5 var(--vscode-font-family, sans-serif);
 }

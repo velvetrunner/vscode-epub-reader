@@ -33,14 +33,20 @@ const strings: Strings = {
   system: 'System',
   override: 'Replace the typography of the book',
   overrideHint: 'Also where the book sets its own.',
+  contents: 'Contents',
+  noContents: 'No contents',
+  note: 'Note {0}',
+  showInBook: 'Show in the book',
+  page: 'Page {0}',
+  sizeChanged: 'Text size {0}%',
   em: '{0} em',
   percent: '{0}%',
 };
 
 /** The webview page with its real policy, and a stand-in for the VS Code API that keeps the messages. */
-export async function openInPage(page: Page, book: Uint8Array, options: { appearance?: Partial<Appearance>; position?: Position; body?: string } = {}): Promise<string[]> {
+export async function openInPage(page: Page, book: Uint8Array, options: { appearance?: Partial<Appearance>; position?: Position; body?: string; fontDelay?: number } = {}): Promise<string[]> {
   const requests: string[] = [];
-  await page.route('**/*', route => {
+  await page.route('**/*', async route => {
     const url = new URL(route.request().url());
     if (url.origin !== ORIGIN) {
       requests.push(url.href);
@@ -48,11 +54,14 @@ export async function openInPage(page: Page, book: Uint8Array, options: { appear
     }
     if (url.pathname === '/main.js') return route.fulfill({ contentType: 'text/javascript', body: readFileSync('dist/webview/main.js') });
     if (url.pathname === '/main.css') return route.fulfill({ contentType: 'text/css', body: readFileSync('dist/webview/main.css') });
-    if (url.pathname.startsWith('/fonts/')) return route.fulfill({ contentType: 'font/woff2', body: readFileSync(`assets${url.pathname}`) });
+    if (url.pathname.startsWith('/fonts/')) {
+      if (options.fontDelay) await new Promise(resolve => setTimeout(resolve, options.fontDelay));
+      return route.fulfill({ contentType: 'font/woff2', body: readFileSync(`assets${url.pathname}`) });
+    }
     return route.fulfill({
       contentType: 'text/html; charset=utf-8',
       body: `<!DOCTYPE html><html><head><meta http-equiv="Content-Security-Policy" content="${contentSecurityPolicy('n', ORIGIN)}"><link rel="stylesheet" href="/main.css"></head>
-<body ${options.body ?? ''} data-fonts="${ORIGIN}/fonts" data-strings='${JSON.stringify(strings)}'><script nonce="n">window.sent = []; window.acquireVsCodeApi = () => ({ postMessage: m => { sent.push(m); if (m.type === 'opened') window.postMessage({ type: 'position', position: ${JSON.stringify(options.position ?? null)} }); } });</script><script nonce="n" src="/main.js"></script></body></html>`,
+<body ${options.body ?? ''} data-fonts="${ORIGIN}/fonts" data-strings='${JSON.stringify(strings)}'><script nonce="n">window.sent = []; window.acquireVsCodeApi = () => ({ getState: () => undefined, setState: () => undefined, postMessage: m => { sent.push(m); if (m.type === 'opened') window.postMessage({ type: 'position', position: ${JSON.stringify(options.position ?? null)} }); } });</script><script nonce="n" src="/main.js"></script></body></html>`,
     });
   });
   await page.goto(ORIGIN);

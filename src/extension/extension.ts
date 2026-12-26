@@ -5,7 +5,10 @@ export function activate(context: vscode.ExtensionContext): void {
   const provider = new EpubEditorProvider(context);
   context.subscriptions.push(
     vscode.window.registerCustomEditorProvider(EpubEditorProvider.viewType, provider),
-    vscode.commands.registerCommand('epubReader.appearance', () => provider.showAppearance()),
+    vscode.commands.registerCommand('epubReader.contents', () => provider.show('toggleContents')),
+    vscode.commands.registerCommand('epubReader.appearance', () => provider.show('showAppearance')),
+    vscode.commands.registerCommand('epubReader.largerText', () => provider.changeSize(1)),
+    vscode.commands.registerCommand('epubReader.smallerText', () => provider.changeSize(-1)),
     vscode.commands.registerCommand('epubReader.openFile', openFile),
   );
 }

@@ -11,8 +11,8 @@ export interface Section {
 }
 
 export interface TocItem {
-  label: string;
-  href: string;
+  label: string | null;
+  href: string | null;
   subitems?: TocItem[] | null;
 }
 

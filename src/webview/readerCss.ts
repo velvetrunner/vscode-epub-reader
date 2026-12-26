@@ -24,6 +24,7 @@ export function defaultCss(faces: string): string {
 :where(a:any-link) { color: var(--reader-link); }
 :where(p, li, dd) { widows: 2; orphans: 2; }
 :where(h1, h2, h3, h4, h5, h6) { break-after: avoid; line-height: 1.25; }
+:where(sup, sub) { line-height: 0; }
 :where(table) { border-collapse: collapse; }
 :where(pre) { white-space: pre-wrap; }`;
 }
@@ -51,6 +52,7 @@ export function forcedCss(appearance: Appearance, palette: Palette, page: Geomet
   const rules = [
     `html { color: var(--reader-text) !important; background: var(--reader-background) !important; color-scheme: ${isDark(palette.background) ? 'dark' : 'light'} !important; }`,
     'body { background: none !important; }',
+    '[data-reader-note] { display: none !important; }',
     'html, body { writing-mode: horizontal-tb !important; }',
     page.flow === 'pages' ? pagesCss(page) : scrollCss(page),
   ];
