@@ -8,9 +8,9 @@ import { DEFAULT_APPEARANCE } from '../../src/shared/appearance';
 const book = (page: Page) => page.frameLocator('iframe.book');
 const MATH = 'xmlns="http://www.w3.org/1998/Math/MathML"';
 
-async function open(page: Page, data: Uint8Array, appearance: Partial<Appearance> = {}): Promise<void> {
+async function open(page: Page, data: Uint8Array, appearance: Partial<Appearance> = {}, timeout = 5000): Promise<void> {
   await openInPage(page, data, { appearance });
-  await expect(page.locator('dialog')).toBeAttached();
+  await expect(page.locator('dialog')).toBeAttached({ timeout });
 }
 const chapter = (body: string, head = '') => customBook({ items: [{ path: 'c1.xhtml', data: xhtml('1', body, head) }] });
 const CHAPTERS = ['MathML', 'MathML извън Core', 'TeX', 'Широки формули', 'Формули като изображения'];
@@ -203,9 +203,11 @@ test('black pictures on a transparent background are inverted on a dark page onl
 
 test('a long chapter with many formulas opens and turns quickly', async ({ page }) => {
   test.setTimeout(60_000);
+  // A busy machine of GitHub needs up to 5 seconds, twice as many as a computer.
+  const LIMIT = 20_000;
   const body = Array.from({ length: 1500 }, (_, i) => `<p>${i} Текст с формула ${inline(`<msup><mi>x</mi><mn>${i}</mn></msup><mo>+</mo><mover><mi>y</mi><mo>→</mo></mover>`)} и още текст след нея.</p>${i % 10 ? '' : block(`<mtable columnalign="right left"><mtr><mtd><mi>a</mi></mtd><mtd><mo>=</mo><mfenced><mi>b</mi></mfenced></mtd></mtr></mtable>`)}`).join('');
   const started = Date.now();
-  await open(page, chapter(`<h1>1</h1>${body}`));
+  await open(page, chapter(`<h1>1</h1>${body}`), {}, LIMIT);
   const opened = Date.now() - started;
   const turned = await page.evaluate(async () => {
     const doc = document.querySelector<HTMLIFrameElement>('iframe.book')!.contentDocument!;
@@ -214,5 +216,5 @@ test('a long chapter with many formulas opens and turns quickly', async ({ page 
     return performance.now() - from;
   });
   console.log(`1500 formulas: opened in ${opened} ms, page turn ${Math.round(turned)} ms`);
-  expect(opened).toBeLessThan(20_000);
+  expect(opened).toBeLessThan(LIMIT);
 });

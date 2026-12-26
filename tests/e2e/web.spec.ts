@@ -18,7 +18,8 @@ test('web: opens a book from a virtual workspace', async ({ page }) => {
     folderPath: root,
   });
   try {
-    await page.goto('http://localhost:3100');
+    // The server says that it is open before it listens.
+    await expect(() => page.goto('http://localhost:3100')).toPass({ timeout: 30_000 });
     await page.getByRole('treeitem', { name: 'book.epub' }).dblclick({ timeout: 60_000 });
     await checkReader(page);
     await expect(page.locator('.statusbar')).toBeVisible();

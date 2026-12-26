@@ -18,6 +18,9 @@ export async function bookFrame(window: Page, heading = 'Глава първа')
   return found!;
 }
 
+const fontLoaded = (book: Frame) =>
+  expect.poll(() => book.evaluate(() => [...document.fonts].some(font => /Reader Serif/.test(font.family) && font.status === 'loaded'))).toBe(true);
+
 /** What phase 0 has to prove in every edition of VS Code. */
 export async function checkReader(window: Page): Promise<void> {
   const book = await bookFrame(window);
@@ -34,7 +37,7 @@ export async function checkReader(window: Page): Promise<void> {
   await expect(window.locator('.quick-input-widget')).toBeHidden();
 
   // The reader's own font arrives from the extension's folder.
-  await expect.poll(() => book.evaluate(() => [...document.fonts].some(font => /Reader Serif/.test(font.family) && font.status === 'loaded'))).toBe(true);
+  await fontLoaded(book);
   await expect(window.locator('.statusbar')).toContainText('100%');
 
   await window.getByRole('button', { name: /^Contents/ }).click();
@@ -68,7 +71,10 @@ export async function checkMemory(window: Page, file: string): Promise<void> {
   const tab = window.getByRole('tab', { name: file });
   const progress = window.locator('.statusbar').getByText(/^\d+%$/);
   await entry.dblclick();
-  await expect((await bookFrame(window, 'Дълга глава')).locator('h1')).toBeInViewport();
+  const first = await bookFrame(window, 'Дълга глава');
+  await expect(first.locator('h1')).toBeInViewport();
+  // The font changes how much fits on a page, and so the percent.
+  await fontLoaded(first);
   const start = await progress.textContent();
   // The arrow works at once, without a click in the book.
   await window.keyboard.press('ArrowRight');
