@@ -2,7 +2,7 @@
   "name": "vscode-epub-reader",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "publisher": "velvetrunner",
   "license": "MIT",
   "private": true,
@@ -54,8 +54,29 @@
         "command": "epubReader.openFile",
         "title": "%command.openFile%",
         "category": "EPUB"
+      },
+      {
+        "command": "epubReader.appearance",
+        "title": "%command.appearance%",
+        "category": "EPUB",
+        "icon": "$(text-size)"
       }
-    ]
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "epubReader.appearance",
+          "when": "activeCustomEditorId == epubReader.book",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "epubReader.appearance",
+          "when": "activeCustomEditorId == epubReader.book"
+        }
+      ]
+    }
   },
   "scripts": {
     "build": "node esbuild.mjs",

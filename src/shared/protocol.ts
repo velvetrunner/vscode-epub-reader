@@ -1,11 +1,33 @@
+import type { Appearance } from './appearance';
+
+/** Where the reader is in a book. */
+export interface Position {
+  /** EPUB CFI of the first visible text. */
+  cfi: string;
+  /** How much of the book is read, 0 to 1. Used when the CFI no longer fits the book. */
+  fraction: number;
+}
+
+export interface Progress extends Position {
+  /** The page of the printed edition, when the book has a page list. */
+  page: string | null;
+}
+
 /** Messages between the extension and the webview. */
 export type ToWebview =
-  | { type: 'open'; data: Uint8Array }
-  | { type: 'unreadable'; reason: string };
+  | { type: 'open'; data: Uint8Array; appearance: Appearance }
+  | { type: 'unreadable'; reason: string }
+  | { type: 'position'; position: Position | null }
+  | { type: 'appearance'; appearance: Appearance }
+  | { type: 'showAppearance' };
 
 export type ToExtension =
   | { type: 'ready' }
-  | { type: 'openExternal'; url: string };
+  | { type: 'openExternal'; url: string }
+  /** The book is recognized; the extension answers with its stored position. */
+  | { type: 'opened'; key: string; fixedLayout: boolean }
+  | { type: 'progress'; key: string; progress: Progress }
+  | { type: 'appearance'; appearance: Appearance };
 
 /** Localized strings that the webview needs, passed in the page itself. */
 export interface Strings {
@@ -15,4 +37,27 @@ export interface Strings {
   notEpub: string;
   protected: string;
   protectedBy: string;
+  appearance: string;
+  close: string;
+  layout: string;
+  pages: string;
+  scroll: string;
+  columns: string;
+  oneColumn: string;
+  twoColumns: string;
+  width: string;
+  palette: string;
+  auto: string;
+  light: string;
+  sepia: string;
+  dark: string;
+  size: string;
+  lineHeight: string;
+  font: string;
+  devanagari: string;
+  system: string;
+  override: string;
+  overrideHint: string;
+  em: string;
+  percent: string;
 }

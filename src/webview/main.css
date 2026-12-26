@@ -18,5 +18,128 @@ body {
   display: block;
   width: 100%;
   height: 100%;
+  margin: 0 auto;
   border: 0;
+}
+
+.book:focus {
+  outline: none;
+}
+
+/* The chapter is laid out before it is shown. Hiding it in another way would take the focus from it. */
+.book.loading {
+  opacity: 0;
+}
+
+.appearance {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 8px 8px auto auto;
+  width: min(340px, calc(100% - 16px));
+  max-height: calc(100% - 16px);
+  margin: 0;
+  padding: 12px 16px 16px;
+  overflow: auto;
+  color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
+  background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+  border: 1px solid var(--vscode-contrastBorder, var(--vscode-editorWidget-border, var(--vscode-widget-border, transparent)));
+  border-radius: 6px;
+  box-shadow: 0 2px 12px var(--vscode-widget-shadow, transparent);
+  font: var(--vscode-font-size, 13px) / 1.5 var(--vscode-font-family, sans-serif);
+}
+
+:is(.vscode-dark, .vscode-high-contrast) .appearance {
+  color-scheme: dark;
+}
+
+/* The book stays fully visible, because it shows each change at once. */
+.appearance::backdrop {
+  background: none;
+}
+
+.appearance header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.appearance h2 {
+  margin: 0;
+  font-size: 1.15em;
+  font-weight: 600;
+}
+
+.appearance fieldset {
+  min-width: 0;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.appearance fieldset:disabled {
+  opacity: 0.6;
+}
+
+.appearance legend,
+.appearance .slider label {
+  padding: 0;
+  font-weight: 600;
+}
+
+.appearance .options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 2px;
+}
+
+.appearance .options label,
+.appearance .switch label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  cursor: pointer;
+}
+
+.appearance .slider {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  margin-top: 12px;
+}
+
+.appearance .slider input {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 24px;
+  margin: 0;
+}
+
+.appearance .switch {
+  margin-top: 12px;
+}
+
+.appearance .hint {
+  margin: 0 0 0 22px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.appearance input {
+  margin: 0;
+  accent-color: var(--vscode-focusBorder, var(--vscode-textLink-foreground));
+}
+
+.appearance :focus-visible {
+  outline: 1px solid var(--vscode-focusBorder, currentColor);
+  outline-offset: 2px;
+}
+
+.appearance .close {
+  padding: 4px 10px;
+  color: var(--vscode-button-secondaryForeground, inherit);
+  background: var(--vscode-button-secondaryBackground, transparent);
+  border: 1px solid var(--vscode-contrastBorder, var(--vscode-button-border, transparent));
+  border-radius: 4px;
+  font: inherit;
+  cursor: pointer;
 }

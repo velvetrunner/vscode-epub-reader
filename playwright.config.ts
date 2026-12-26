@@ -5,6 +5,7 @@ export default defineConfig({
   outputDir: 'test-results',
   forbidOnly: !!process.env['CI'],
   reporter: process.env['CI'] ? [['list'], ['github']] : 'list',
+  use: { actionTimeout: 20_000 },
   projects: [
     { name: 'webview', testMatch: 'webview/**/*.spec.ts' },
     { name: 'desktop', testMatch: 'e2e/desktop.spec.ts', timeout: 120_000, workers: 1 },

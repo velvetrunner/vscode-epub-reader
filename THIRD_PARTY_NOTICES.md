@@ -62,3 +62,14 @@ CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
+
+## Fonts
+
+The fonts are unmodified copies from <https://github.com/google/fonts>, compressed as WOFF2. Each is under the SIL Open Font License 1.1; the full texts are in `dist/fonts`.
+
+| Font | Copyright | Licence |
+| --- | --- | --- |
+| Source Serif 4 | 2014 The Source Serif 4 Project Authors | `OFL-SourceSerif4.txt` |
+| Source Sans 3 | 2010-2020 Adobe, with Reserved Font Name 'Source' | `OFL-SourceSans3.txt` |
+| Ysabeau | 2023 The Ysabeau Project Authors | `OFL-Ysabeau.txt` |
+| Tiro Devanagari Sanskrit | 2020 The Indigo Project Authors | `OFL-TiroDevanagariSanskrit.txt` |

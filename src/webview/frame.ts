@@ -1,6 +1,13 @@
+import type { Appearance } from '../shared/appearance';
+import type { Position, Progress } from '../shared/protocol';
 import type { Section } from '../vendor/foliate-js/epub';
+import { anchorRect, cfiSection, firstVisible, fromCfi, toCfi } from './anchor';
 import type { Book } from './book';
+import { fontFaces } from './fonts';
 import { forwardKeys } from './keys';
+import { currentPalette, fixColors } from './palette';
+import { BookProgress } from './progress';
+import { defaultCss, forcedCss, variables, type Geometry } from './readerCss';
 
 /**
  * WebKit does not dispatch events in a frame without allow-scripts (https://bugs.webkit.org/show_bug.cgi?id=218086).
@@ -8,92 +15,425 @@ import { forwardKeys } from './keys';
  */
 const isWebKit = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium/.test(navigator.userAgent);
 
-/** The isolated frame that shows one section of the book. */
+const XHTML = 'http://www.w3.org/1999/xhtml';
+/** Two columns need at least this many ems each. */
+const NARROWEST_COLUMN = 18;
+
+/** A place in the current chapter: a text position, or a part of the chapter from 0 to 1. */
+type Anchor = Range | number;
+
+/** The isolated frame that shows one chapter of the book, as pages or as a scroll. */
 export class BookFrame {
   readonly element = document.createElement('iframe');
-  #themeStyle: HTMLStyleElement | undefined;
+  readonly #progress: BookProgress;
   #section: Section | undefined;
+  #anchor: Anchor = 0;
+  #page = 0;
+  #pages = 1;
+  #geometry: Geometry | undefined;
+  /** The scroll offset that the reader itself set, to tell it from a scroll by the person or the browser. */
+  #expected = 0;
+  #busy = false;
+  #defaults: HTMLStyleElement | undefined;
+  #forced: HTMLStyleElement | undefined;
+  #lastWheel = 0;
+  #lastWheelTurn = 0;
+  #scrollTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     private readonly book: Book,
-    private readonly openExternal: (url: string) => void,
+    private appearance: Appearance,
+    private readonly fonts: string,
+    private readonly events: { openExternal(url: string): void; moved(progress: Progress): void },
   ) {
+    this.#progress = new BookProgress(book);
     this.element.className = 'book';
     this.element.title = book.title;
     this.element.setAttribute('sandbox', isWebKit ? 'allow-same-origin allow-scripts' : 'allow-same-origin');
-    // VS Code focuses the page; the reader wants the book.
-    window.addEventListener('focus', () => this.element.focus());
-    new MutationObserver(() => this.#applyTheme()).observe(document.body, { attributeFilter: ['class'] });
+    new MutationObserver(() => this.#applyColors()).observe(document.body, { attributeFilter: ['class'] });
+    // The variables of the theme change on the root element.
+    new MutationObserver(() => this.#applyColors()).observe(document.documentElement, { attributeFilter: ['style'] });
+    new ResizeObserver(() => this.#layout()).observe(document.body);
+    document.addEventListener('wheel', event => this.#onWheel(event), { passive: false });
+    document.addEventListener('keydown', event => {
+      // Keys from the book arrive here too, as copies for VS Code.
+      if (event.isTrusted && event.target === document.body) this.#onKey(event);
+    });
+    document.addEventListener('click', event => {
+      if (event.target === document.body) this.#onMargin(event.clientX < innerWidth / 2 ? -1 : 1);
+    });
   }
 
-  async showSection(section: Section, fragment = ''): Promise<void> {
-    if (section !== this.#section) await this.#load(section);
-    const doc = this.element.contentDocument;
-    const target = fragment ? (doc?.getElementById(fragment) ?? doc?.getElementsByName(fragment)[0]) : doc?.documentElement;
-    target?.scrollIntoView();
+  /** Shows the stored position, or the start of the book. */
+  async restore(position: Position | null): Promise<void> {
+    const section = position && cfiSection(position.cfi, this.book.readingOrder);
+    if (section) {
+      await this.#show(section, doc => fromCfi(doc, section, position.cfi) ?? this.#progress.place(position.fraction).within);
+    } else if (position?.fraction) {
+      const place = this.#progress.place(position.fraction);
+      await this.#show(place.section, () => place.within);
+    } else {
+      await this.#show(this.book.firstSection(), () => 0);
+    }
+  }
+
+  async setAppearance(appearance: Appearance): Promise<void> {
+    this.appearance = appearance;
+    await this.#applyFonts();
+    this.#layout();
+    this.#applyColors();
+  }
+
+  get #doc(): Document | null {
+    return this.element.contentDocument;
+  }
+
+  get #paged(): boolean {
+    return this.appearance.flow === 'pages' && !this.book.fixedLayout;
+  }
+
+  async #show(section: Section, find: (doc: Document) => Anchor): Promise<boolean> {
+    if (this.#busy) return false;
+    if (section !== this.#section) {
+      this.#busy = true;
+      const focused = document.activeElement === this.element;
+      try {
+        await this.#load(section);
+      } finally {
+        this.#busy = false;
+      }
+      if (focused) this.element.focus();
+    }
+    const doc = this.#doc;
+    if (!doc) return false;
+    this.#anchor = find(doc);
+    this.#toAnchor();
+    this.#report();
+    this.element.classList.remove('loading');
+    return true;
   }
 
   async #load(section: Section): Promise<void> {
-    const previous = this.#section;
-    this.#section = section;
     const url = await section.load();
     if (!url) throw new Error(`the chapter ${section.id} is missing`);
-    // Another chapter was asked for while this one was being prepared.
-    if (this.#section !== section) return section.unload();
+    this.element.classList.add('loading');
     await new Promise<void>(resolve => {
       this.element.addEventListener('load', () => resolve(), { once: true });
       this.element.src = url;
     });
-    previous?.unload();
-    const doc = this.element.contentDocument;
+    this.#section?.unload();
+    this.#section = section;
+    const doc = this.#doc;
     if (!doc) throw new Error(`the chapter ${section.id} cannot be shown`);
-    doc.addEventListener('keydown', event => this.#turn(event));
+
+    doc.addEventListener('keydown', event => this.#onKey(event));
     forwardKeys(doc, window);
-    doc.addEventListener('click', event => this.#followLink(event));
-    this.#themeStyle = doc.createElementNS('http://www.w3.org/1999/xhtml', 'style') as HTMLStyleElement;
-    (doc.head ?? doc.documentElement).prepend(this.#themeStyle);
-    this.#applyTheme();
+    doc.addEventListener('click', event => this.#onClick(event));
+    doc.addEventListener('wheel', event => this.#onWheel(event), { passive: false });
+    doc.addEventListener('scroll', () => this.#onScroll());
+    doc.addEventListener('focusin', event => this.#onFocus(event));
+
+    this.#defaults = doc.createElementNS(XHTML, 'style') as HTMLStyleElement;
+    this.#forced = doc.createElementNS(XHTML, 'style') as HTMLStyleElement;
+    const head = doc.head ?? doc.documentElement;
+    if (!this.book.fixedLayout) head.prepend(this.#defaults);
+    head.append(this.#forced);
+    this.#anchor = 0;
+    this.#layout();
+    this.#scaleRoot(doc);
+    await this.#applyFonts();
+    this.#layout();
+    // Fonts load only when some text needs them, which is after the first layout.
+    await Promise.race([doc.fonts.ready, new Promise(resolve => setTimeout(resolve, 1000))]);
+    this.#layout();
+    doc.fonts.addEventListener('loadingdone', () => {
+      if (this.#doc === doc) this.#layout();
+    });
+    this.#applyColors();
   }
 
-  /** Left and right change the chapter; Space and Page Up/Down do so at its edges. */
-  #turn(event: KeyboardEvent): void {
-    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-    const page = this.element.contentDocument?.scrollingElement;
-    if (!page || !this.#section) return;
-    const atStart = page.scrollTop <= 1;
-    const atEnd = page.scrollTop + page.clientHeight >= page.scrollHeight - 1;
-    const { key, shiftKey } = event;
-    const onControl = !!(event.target as Element | null)?.closest?.('a, button, summary, audio, video');
-    let step: 1 | -1 | undefined;
-    if (key === 'ArrowRight' && !shiftKey) step = 1;
-    else if (key === 'ArrowLeft' && !shiftKey) step = -1;
-    else if (atEnd && ((key === 'PageDown' && !shiftKey) || (key === ' ' && !shiftKey && !onControl))) step = 1;
-    else if (atStart && ((key === 'PageUp' && !shiftKey) || (key === ' ' && shiftKey && !onControl))) step = -1;
-    const next = step && this.book.neighbour(this.#section, step);
-    if (!next) return;
-    event.preventDefault();
-    const toEnd = step === -1 && key !== 'ArrowLeft';
-    void this.showSection(next).then(() => {
-      const shown = this.element.contentDocument?.scrollingElement;
-      if (toEnd && shown) shown.scrollTop = shown.scrollHeight;
-      this.element.focus();
+  async #applyFonts(): Promise<void> {
+    if (this.book.fixedLayout) return;
+    const faces = await fontFaces(this.fonts, this.appearance);
+    const css = defaultCss(faces);
+    if (this.#defaults && this.#defaults.textContent !== css) this.#defaults.textContent = css;
+  }
+
+  /** A root size such as 62.5% is the base of the book's rem units, so keep it and only scale it. */
+  #scaleRoot(doc: Document): void {
+    if (this.book.fixedLayout) return;
+    const { style } = doc.documentElement;
+    style.setProperty('--reader-scale', '1');
+    const size = parseFloat(getComputedStyle(doc.documentElement).fontSize);
+    style.setProperty('font-size', `calc(${size}px * var(--reader-scale))`, 'important');
+    style.setProperty('--reader-scale', String(this.appearance.size / 100));
+  }
+
+  /** Fits the pages into the editor and returns to the same text. */
+  #layout(): void {
+    const doc = this.#doc;
+    const { clientWidth: width, clientHeight: height } = document.body;
+    if (!doc || !this.#forced || width < 50 || height < 50) return;
+    const page = (this.#geometry = this.#measure(width, height));
+    this.element.style.width = `${page.width}px`;
+    this.#applyVariables(doc, page);
+    if (this.#paged) {
+      const root = doc.documentElement;
+      if (doc.body) root.style.direction = getComputedStyle(doc.body).direction;
+      root.style.removeProperty('--reader-extent');
+      const step = page.columnWidth + page.gap;
+      const columns = Math.round(page.width / step);
+      const used = Math.max(1, Math.ceil((doc.scrollingElement!.scrollWidth - page.side - 2) / step));
+      this.#pages = Math.max(1, Math.ceil(used / columns));
+      root.style.setProperty('--reader-extent', `${this.#pages * page.width}px`);
+    }
+    this.#toAnchor();
+  }
+
+  #measure(width: number, height: number): Geometry {
+    const { size, columns, flow } = this.appearance;
+    const em = (16 * size) / 100;
+    const side = Math.round(Math.min(48, Math.max(16, width * 0.04)));
+    const edge = Math.round(Math.min(56, Math.max(16, height * 0.06)));
+    const gap = 2 * side;
+    const wanted = Math.round(this.appearance.width * em);
+    if (!this.#paged) return { flow: 'scroll', columnWidth: Math.min(wanted, width - gap), gap, side, edge, width, height };
+    const count = columns === 2 && Math.floor(width / 2) - gap >= NARROWEST_COLUMN * em ? 2 : 1;
+    const columnWidth = Math.min(wanted, Math.floor(width / count) - gap);
+    return { flow, columnWidth, gap, side, edge, width: count * (columnWidth + gap), height };
+  }
+
+  #applyVariables(doc: Document, page: Geometry): void {
+    const palette = currentPalette(this.appearance.palette);
+    for (const [name, value] of Object.entries(variables(this.appearance, palette, page))) doc.documentElement.style.setProperty(name, value);
+    const css = this.book.fixedLayout
+      ? 'html { background: var(--reader-background); }'
+      : forcedCss(this.appearance, palette, page, !this.book.hasFonts);
+    if (this.#forced && this.#forced.textContent !== css) this.#forced.textContent = css;
+  }
+
+  #applyColors(): void {
+    const palette = currentPalette(this.appearance.palette);
+    document.body.style.backgroundColor = `rgb(${palette.background.join(' ')})`;
+    const doc = this.#doc;
+    if (!doc || !this.#geometry) return;
+    this.#applyVariables(doc, this.#geometry);
+    if (!this.book.fixedLayout) fixColors(doc, palette);
+  }
+
+  // Movement
+
+  /** The next or previous page or screen; at the edge of the chapter, the neighbouring chapter. */
+  async #turn(step: 1 | -1): Promise<void> {
+    const root = this.#doc?.scrollingElement;
+    if (this.#busy || !root) return;
+    if (this.#paged) {
+      const page = this.#page + step;
+      if (page < 0 || page >= this.#pages) return this.#chapter(step, step === -1);
+      this.#toPage(page);
+      this.#settle();
+      return;
+    }
+    const atEdge = step === 1 ? root.scrollTop + root.clientHeight >= root.scrollHeight - 1 : root.scrollTop <= 1;
+    if (atEdge) return this.#chapter(step, step === -1);
+    root.scrollBy({ top: step * root.clientHeight * 0.9, behavior: 'instant' });
+  }
+
+  async #chapter(step: 1 | -1, toEnd = false): Promise<void> {
+    const next = this.#section && this.book.neighbour(this.#section, step);
+    if (next) await this.#show(next, () => (toEnd ? 1 : 0));
+  }
+
+  /** Remembers the text at the start of the page, after a move that the person made. */
+  #settle(): void {
+    const doc = this.#doc;
+    if (!doc) return;
+    this.#anchor = this.#visibleStart(doc) ?? this.#start();
+    this.#report();
+  }
+
+  #visibleStart(doc: Document): Range | null {
+    if (!this.#paged) return firstVisible(doc, rect => rect.bottom <= 1);
+    const width = this.#geometry?.width ?? 0;
+    return firstVisible(doc, this.#isRtl(doc) ? rect => rect.left >= width - 1 : rect => rect.right <= 1);
+  }
+
+  #toAnchor(): void {
+    const doc = this.#doc;
+    const root = doc?.scrollingElement;
+    if (!doc || !root) return;
+    if (typeof this.#anchor === 'number') {
+      if (this.#paged) this.#toPage(Math.floor(this.#anchor * this.#pages));
+      else this.#toOffset(root, Math.round(this.#anchor * (root.scrollHeight - root.clientHeight)));
+      return;
+    }
+    const rect = anchorRect(this.#anchor);
+    if (rect) this.#toRect(rect);
+  }
+
+  #toRect(rect: DOMRect): void {
+    const doc = this.#doc;
+    const root = doc?.scrollingElement;
+    if (!doc || !root || !this.#geometry) return;
+    if (!this.#paged) return this.#toOffset(root, Math.max(0, Math.floor(root.scrollTop + rect.top)));
+    const { width } = this.#geometry;
+    const distance = this.#isRtl(doc) ? width - rect.right - root.scrollLeft : rect.left + root.scrollLeft;
+    this.#toPage(Math.floor((distance + 1) / width));
+  }
+
+  #toPage(page: number): void {
+    const doc = this.#doc;
+    const root = doc?.scrollingElement;
+    if (!doc || !root || !this.#geometry) return;
+    this.#page = Math.min(this.#pages - 1, Math.max(0, page));
+    this.#expected = this.#page * this.#geometry.width * (this.#isRtl(doc) ? -1 : 1);
+    root.scrollTo({ left: this.#expected, top: 0, behavior: 'instant' });
+  }
+
+  #toOffset(root: Element, top: number): void {
+    root.scrollTo({ top, behavior: 'instant' });
+    this.#expected = root.scrollTop;
+  }
+
+  #isRtl(doc: Document): boolean {
+    return doc.documentElement.style.direction === 'rtl';
+  }
+
+  /** The part of the chapter before what is visible. */
+  #start(): number {
+    if (this.#paged) return this.#page / this.#pages;
+    const root = this.#doc?.scrollingElement;
+    return root ? root.scrollTop / Math.max(1, root.scrollHeight - root.clientHeight) : 0;
+  }
+
+  /** The read part of the chapter, up to the end of what is visible. */
+  #within(): number {
+    if (this.#paged) return (this.#page + 1) / this.#pages;
+    const root = this.#doc?.scrollingElement;
+    if (!root || root.scrollHeight <= root.clientHeight) return 1;
+    return Math.min(1, (root.scrollTop + root.clientHeight + 1) / root.scrollHeight);
+  }
+
+  #report(): void {
+    const doc = this.#doc;
+    if (!doc || !this.#section) return;
+    const start = typeof this.#anchor === 'number' ? this.#visibleStart(doc) : this.#anchor;
+    this.events.moved({
+      cfi: start ? toCfi(this.#section, start) : '',
+      fraction: this.#progress.fraction(this.#section, this.#within()),
+      page: start ? this.#progress.page(this.#section, doc, start) : null,
     });
   }
 
-  #applyTheme(): void {
-    if (!this.#themeStyle) return;
-    const { color, backgroundColor } = getComputedStyle(document.body);
-    this.#themeStyle.textContent = `:root { color: ${color}; background: ${backgroundColor}; } a:any-link { color: inherit; }`;
+  // Input
+
+  #onKey(event: KeyboardEvent): void {
+    if (event.defaultPrevented || event.metaKey || event.altKey) return;
+    const { key, shiftKey, ctrlKey } = event;
+    if (ctrlKey) {
+      if (key !== 'Home' && key !== 'End') return;
+      event.preventDefault();
+      const order = this.book.readingOrder;
+      const section = key === 'Home' ? order[0] : order.at(-1);
+      if (section) void this.#show(section, () => (key === 'Home' ? 0 : 1));
+      return;
+    }
+    const onControl = !!(event.target as Element | null)?.closest?.('a, button, summary, audio, video');
+    const move = (action: () => void) => {
+      event.preventDefault();
+      action();
+    };
+    if (key === ' ' && !onControl) return move(() => void this.#turn(shiftKey ? -1 : 1));
+    if (shiftKey) return;
+    if (key === 'PageDown') return move(() => void this.#turn(1));
+    if (key === 'PageUp') return move(() => void this.#turn(-1));
+    if (this.#paged) {
+      const forward = this.#doc && this.#isRtl(this.#doc) ? 'ArrowLeft' : 'ArrowRight';
+      if (key === 'ArrowLeft' || key === 'ArrowRight') return move(() => void this.#turn(key === forward ? 1 : -1));
+      if (key === 'ArrowDown') return move(() => void this.#turn(1));
+      if (key === 'ArrowUp') return move(() => void this.#turn(-1));
+      if (key === 'Home' || key === 'End') {
+        return move(() => {
+          this.#toPage(key === 'Home' ? 0 : this.#pages - 1);
+          this.#settle();
+        });
+      }
+    } else if (key === 'ArrowLeft' || key === 'ArrowRight') {
+      move(() => void this.#chapter(key === 'ArrowRight' ? 1 : -1));
+    }
+  }
+
+  /** One turn of the wheel is one page. A touchpad sends a stream of small steps, which counts as one turn. */
+  #onWheel(event: WheelEvent): void {
+    if (!this.#paged || event.ctrlKey || event.defaultPrevented || document.querySelector('dialog[open]')) return;
+    event.preventDefault();
+    const delta = Math.abs(event.deltaY) > Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+    const now = performance.now();
+    const sameGesture = now - this.#lastWheel < 80 && now - this.#lastWheelTurn < 500;
+    this.#lastWheel = now;
+    if (sameGesture || Math.abs(delta) < 4) return;
+    this.#lastWheelTurn = now;
+    void this.#turn(delta > 0 ? 1 : -1);
+  }
+
+  #onScroll(): void {
+    const root = this.#doc?.scrollingElement;
+    if (!root || this.#busy) return;
+    if (this.#paged) {
+      if (Math.abs(root.scrollLeft - this.#expected) <= 1 && root.scrollTop === 0) return;
+      // The browser scrolled by itself, for example to extend a selection. Go to the nearest whole page.
+      this.#toPage(Math.round(Math.abs(root.scrollLeft) / (this.#geometry?.width ?? 1)));
+      this.#settle();
+      return;
+    }
+    if (Math.abs(root.scrollTop - this.#expected) <= 1) return;
+    this.#expected = -1;
+    clearTimeout(this.#scrollTimer);
+    const section = this.#section;
+    this.#scrollTimer = setTimeout(() => {
+      if (section === this.#section && !this.#busy) this.#settle();
+    }, 100);
+  }
+
+  /** Tab can lead to a link on another page. */
+  #onFocus(event: FocusEvent): void {
+    const element = event.target as Element | null;
+    const width = this.#geometry?.width ?? 0;
+    const rects = [...(element?.getClientRects() ?? [])];
+    if (!this.#paged || !rects[0] || rects.some(rect => rect.right > 1 && rect.left < width - 1)) return;
+    this.#toRect(rects[0]);
+    this.#settle();
+  }
+
+  #onClick(event: MouseEvent): void {
+    const link = (event.target as Element | null)?.closest?.('a');
+    const href = link?.getAttribute('href') ?? link?.getAttributeNS('http://www.w3.org/1999/xlink', 'href');
+    if (link && href) return this.#followLink(event, href);
+    const { side = 0, width = 0 } = this.#geometry ?? {};
+    if (event.target !== this.#doc?.documentElement) return;
+    if (event.clientX < side) this.#onMargin(-1);
+    else if (event.clientX > width - side) this.#onMargin(1);
+  }
+
+  /** A click in the left or right margin turns the page. */
+  #onMargin(side: 1 | -1): void {
+    const doc = this.#doc;
+    if (!this.#paged || !doc || doc.getSelection()?.type === 'Range') return;
+    void this.#turn(this.#isRtl(doc) ? (-side as 1 | -1) : side);
   }
 
   /** The frame never navigates by itself: a link opens outside, or shows another chapter. */
-  #followLink(event: MouseEvent): void {
-    const link = (event.target as Element | null)?.closest?.('a');
-    const href = link?.getAttribute('href') ?? link?.getAttributeNS('http://www.w3.org/1999/xlink', 'href');
-    if (!link || !href) return;
+  #followLink(event: MouseEvent, href: string): void {
     event.preventDefault();
-    if (this.book.epub.isExternal(href)) return this.openExternal(href);
+    if (this.book.epub.isExternal(href)) return this.events.openExternal(href);
     const target = this.#section && this.book.resolve(this.#section, href);
-    if (target) void this.showSection(target.section, target.fragment);
+    if (!target) return;
+    void this.#show(target.section, doc => {
+      const element = target.fragment ? (doc.getElementById(target.fragment) ?? doc.getElementsByName(target.fragment)[0]) : null;
+      if (!element) return 0;
+      const range = doc.createRange();
+      range.setStart(element, 0);
+      return range;
+    });
   }
 }

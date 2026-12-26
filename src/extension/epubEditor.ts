@@ -1,11 +1,23 @@
 import * as vscode from 'vscode';
 import { contentSecurityPolicy } from '../shared/csp';
-import type { Strings, ToExtension, ToWebview } from '../shared/protocol';
+import { readAppearance, type Appearance } from '../shared/appearance';
+import type { Position, Progress, Strings, ToExtension, ToWebview } from '../shared/protocol';
+
+const APPEARANCE = 'appearance';
+const positionKey = (book: string) => `position:${book}`;
 
 export class EpubEditorProvider implements vscode.CustomReadonlyEditorProvider {
   static readonly viewType = 'epubReader.book';
 
-  constructor(private readonly extensionUri: vscode.Uri) {}
+  readonly #panels = new Map<vscode.WebviewPanel, Progress | null>();
+  readonly #status = vscode.window.createStatusBarItem('epubReader.progress', vscode.StatusBarAlignment.Right, 100);
+
+  constructor(private readonly context: vscode.ExtensionContext) {
+    this.#status.name = vscode.l10n.t('EPUB reading progress');
+    context.subscriptions.push(this.#status);
+    // The appearance follows the person to their other computers. Positions stay on this one.
+    context.globalState.setKeysForSync([APPEARANCE]);
+  }
 
   openCustomDocument(uri: vscode.Uri): vscode.CustomDocument {
     return { uri, dispose: () => undefined };
@@ -13,28 +25,88 @@ export class EpubEditorProvider implements vscode.CustomReadonlyEditorProvider {
 
   resolveCustomEditor(document: vscode.CustomDocument, panel: vscode.WebviewPanel): void {
     const { webview } = panel;
-    const assets = vscode.Uri.joinPath(this.extensionUri, 'dist', 'webview');
-    webview.options = { enableScripts: true, enableForms: false, localResourceRoots: [assets] };
+    const dist = vscode.Uri.joinPath(this.context.extensionUri, 'dist');
+    webview.options = { enableScripts: true, enableForms: false, localResourceRoots: [dist] };
+    this.#panels.set(panel, null);
 
     // The page asks for the book each time it loads, also when a hidden tab is shown again.
-    webview.onDidReceiveMessage(async (message: ToExtension) => {
-      switch (message.type) {
-        case 'ready':
-          await webview.postMessage(await readBook(document.uri));
-          break;
-        case 'openExternal':
-          await openExternal(message.url);
-          break;
-      }
+    webview.onDidReceiveMessage((message: ToExtension) => this.#receive(document, panel, message));
+    panel.onDidChangeViewState(() => this.#showProgress());
+    panel.onDidDispose(() => {
+      this.#panels.delete(panel);
+      this.#showProgress();
     });
-    webview.html = pageHtml(webview, assets);
+    webview.html = pageHtml(webview, dist);
+  }
+
+  /** Opens the options in the book that the person is reading. */
+  async showAppearance(): Promise<void> {
+    const panel = this.#active();
+    if (!panel) return;
+    panel.reveal();
+    await send(panel, { type: 'showAppearance' });
+  }
+
+  async #receive(document: vscode.CustomDocument, panel: vscode.WebviewPanel, message: ToExtension): Promise<void> {
+    const { globalState } = this.context;
+    switch (message.type) {
+      case 'ready':
+        await send(panel, await readBook(document.uri, readAppearance(globalState.get(APPEARANCE))));
+        break;
+      case 'opened':
+        await send(panel, { type: 'position', position: globalState.get<Position>(positionKey(message.key)) ?? null });
+        if (message.fixedLayout) {
+          void vscode.window.showInformationMessage(
+            vscode.l10n.t('This book has a fixed layout. Support for such books is limited: each page is shown as the publisher made it, without the reading options.'),
+          );
+        }
+        break;
+      case 'progress': {
+        const { cfi, fraction } = message.progress;
+        this.#panels.set(panel, message.progress);
+        this.#showProgress();
+        await globalState.update(positionKey(message.key), { cfi, fraction } satisfies Position);
+        break;
+      }
+      case 'appearance': {
+        const appearance = readAppearance(message.appearance);
+        await globalState.update(APPEARANCE, appearance);
+        for (const other of this.#panels.keys()) if (other !== panel) await send(other, { type: 'appearance', appearance });
+        break;
+      }
+      case 'openExternal':
+        await openExternal(message.url);
+        break;
+    }
+  }
+
+  #active(): vscode.WebviewPanel | undefined {
+    return [...this.#panels.keys()].find(panel => panel.active);
+  }
+
+  #showProgress(): void {
+    const panel = this.#active();
+    const progress = panel && this.#panels.get(panel);
+    if (!progress) return this.#status.hide();
+    // 100 % only at the very end.
+    const percent = Math.floor(progress.fraction * 100 + 1e-6);
+    this.#status.text = progress.page
+      ? vscode.l10n.t('p. {0} · {1}%', progress.page, percent)
+      : vscode.l10n.t('{0}%', percent);
+    this.#status.tooltip = progress.page
+      ? vscode.l10n.t('Page {0} of the printed edition, {1}% of the book read', progress.page, percent)
+      : vscode.l10n.t('{0}% of the book read', percent);
+    this.#status.accessibilityInformation = { label: this.#status.tooltip };
+    this.#status.show();
   }
 }
 
-async function readBook(uri: vscode.Uri): Promise<ToWebview> {
+const send = (panel: vscode.WebviewPanel, message: ToWebview) => panel.webview.postMessage(message);
+
+async function readBook(uri: vscode.Uri, appearance: Appearance): Promise<ToWebview> {
   try {
     // The desktop gives a Node.js Buffer, which VS Code would send to the webview as JSON. Copy it to a plain Uint8Array.
-    return { type: 'open', data: new Uint8Array(await vscode.workspace.fs.readFile(uri)) };
+    return { type: 'open', data: new Uint8Array(await vscode.workspace.fs.readFile(uri)), appearance };
   } catch (error) {
     return { type: 'unreadable', reason: error instanceof Error ? error.message : String(error) };
   }
@@ -46,9 +118,9 @@ async function openExternal(url: string): Promise<void> {
   await vscode.env.openExternal(vscode.Uri.parse(url, true));
 }
 
-function pageHtml(webview: vscode.Webview, assets: vscode.Uri): string {
+function pageHtml(webview: vscode.Webview, dist: vscode.Uri): string {
   const nonce = crypto.randomUUID().replaceAll('-', '');
-  const asset = (name: string) => webview.asWebviewUri(vscode.Uri.joinPath(assets, name)).toString();
+  const asset = (name: string) => webview.asWebviewUri(vscode.Uri.joinPath(dist, name)).toString();
   const strings: Strings = {
     opening: vscode.l10n.t('Opening the book…'),
     unreadable: vscode.l10n.t('This file could not be read: {0}'),
@@ -56,6 +128,29 @@ function pageHtml(webview: vscode.Webview, assets: vscode.Uri): string {
     notEpub: vscode.l10n.t('This file is not an EPUB book.'),
     protected: vscode.l10n.t('This book is protected with DRM, so it cannot be shown here. Read it in the app of the store it comes from.'),
     protectedBy: vscode.l10n.t('This book is protected with DRM ({0}), so it cannot be shown here. Read it in the app of the store it comes from.'),
+    appearance: vscode.l10n.t('Appearance'),
+    close: vscode.l10n.t('Close'),
+    layout: vscode.l10n.t('Layout'),
+    pages: vscode.l10n.t('Pages'),
+    scroll: vscode.l10n.t('Scrolling'),
+    columns: vscode.l10n.t('Columns'),
+    oneColumn: vscode.l10n.t('One'),
+    twoColumns: vscode.l10n.t('Two, when there is room'),
+    width: vscode.l10n.t('Column width'),
+    palette: vscode.l10n.t('Colors'),
+    auto: vscode.l10n.t('Automatic'),
+    light: vscode.l10n.t('Light'),
+    sepia: vscode.l10n.t('Sepia'),
+    dark: vscode.l10n.t('Dark'),
+    size: vscode.l10n.t('Text size'),
+    lineHeight: vscode.l10n.t('Line height'),
+    font: vscode.l10n.t('Font'),
+    devanagari: vscode.l10n.t('Devanagari font'),
+    system: vscode.l10n.t('From the system'),
+    override: vscode.l10n.t('Replace the typography of the book'),
+    overrideHint: vscode.l10n.t('Use this font and line height also where the book sets its own.'),
+    em: vscode.l10n.t('{0} em'),
+    percent: vscode.l10n.t('{0}%'),
   };
   return `<!DOCTYPE html>
 <html lang="${escapeAttribute(vscode.env.language)}">
@@ -63,10 +158,10 @@ function pageHtml(webview: vscode.Webview, assets: vscode.Uri): string {
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${escapeAttribute(contentSecurityPolicy(nonce, webview.cspSource))}">
 <meta name="viewport" content="width=device-width">
-<link rel="stylesheet" href="${asset('main.css')}">
+<link rel="stylesheet" href="${asset('webview/main.css')}">
 </head>
-<body data-strings="${escapeAttribute(JSON.stringify(strings))}">
-<script nonce="${nonce}" src="${asset('main.js')}"></script>
+<body data-fonts="${asset('fonts')}" data-strings="${escapeAttribute(JSON.stringify(strings))}">
+<script nonce="${nonce}" src="${asset('webview/main.js')}"></script>
 </body>
 </html>`;
 }
