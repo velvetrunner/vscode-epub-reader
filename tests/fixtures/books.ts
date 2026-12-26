@@ -1,6 +1,6 @@
 import { zipSync, strToU8, type Zippable } from 'fflate';
 
-const xhtml = (title: string, body: string, head = '') => `<?xml version="1.0" encoding="utf-8"?>
+export const xhtml = (title: string, body: string, head = '') => `<?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="bg" xml:lang="bg">
 <head><title>${title}</title><link rel="stylesheet" href="style.css"/>${head}</head>
@@ -48,3 +48,40 @@ export const hostileBook = () =>
       '<script src="evil.js"></script><meta http-equiv="refresh" content="0;url=https://example.org/"/>',
     ),
   );
+
+export interface Item {
+  path: string;
+  /** The name in the ZIP file, when it differs from the manifest. */
+  storedAs?: string;
+  type?: string;
+  data: Uint8Array | string;
+  properties?: string;
+  /** Leave the file out of the reading order. */
+  resource?: boolean;
+}
+
+/** A book with full control over its parts, for the cases that real books get wrong. */
+export function customBook(options: {
+  items: Item[];
+  metadata?: string;
+  spineAttributes?: string;
+  files?: Zippable;
+  container?: boolean;
+  version?: string;
+}): Uint8Array {
+  const bytes = (data: Uint8Array | string) => (typeof data === 'string' ? strToU8(data) : data);
+  const { items } = options;
+  const files: Zippable = {
+    mimetype: [strToU8('application/epub+zip'), { level: 0 }],
+    'book.opf': strToU8(`<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="${options.version ?? '3.0'}" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">${options.metadata ?? '<dc:identifier id="id">test</dc:identifier><dc:title>Test</dc:title><dc:language>bg</dc:language>'}</metadata><manifest>${items.map((item, i) => `<item id="i${i}" href="${encodeURI(item.path)}" media-type="${item.type ?? 'application/xhtml+xml'}"${item.properties ? ` properties="${item.properties}"` : ''}/>`).join('')}</manifest><spine ${options.spineAttributes ?? ''}>${items.map((item, i) => (item.resource ? '' : `<itemref idref="i${i}"/>`)).join('')}</spine></package>`),
+  };
+  if (options.container !== false) {
+    files['META-INF/container.xml'] = strToU8('<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>');
+  }
+  for (const item of items) files[item.storedAs ?? item.path] = bytes(item.data);
+  return zipSync({ ...files, ...options.files });
+}
+
+export function encryptionXml(entries: { path: string; algorithm: string }[]): Uint8Array {
+  return strToU8(`<encryption xmlns="urn:oasis:names:tc:opendocument:xmlns:container" xmlns:enc="http://www.w3.org/2001/04/xmlenc#">${entries.map(e => `<enc:EncryptedData><enc:EncryptionMethod Algorithm="${e.algorithm}"/><enc:CipherData><enc:CipherReference URI="${encodeURI(e.path)}"/></enc:CipherData></enc:EncryptedData>`).join('')}</encryption>`);
+}

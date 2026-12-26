@@ -2,7 +2,7 @@
 
 A distraction-free EPUB reader for books in Latin script, Bulgarian Cyrillic and Indic scripts, and for books with MathML. It runs in VS Code on the desktop and in the browser.
 
-**Status:** early development. The current version opens a book and shows its first chapter. The plan is in [docs/adr](docs/adr/README.md).
+**Status:** early development. The current version opens a book, shows its first chapter and follows the links inside it. The plan is in [docs/adr](docs/adr/README.md).
 
 ## Develop
 

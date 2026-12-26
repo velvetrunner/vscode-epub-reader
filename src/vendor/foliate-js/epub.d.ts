@@ -6,7 +6,14 @@ export interface Section {
   cfi: string;
   load(): Promise<string | null>;
   unload(): void;
+  resolveHref(href: string): string;
   createDocument(): Promise<Document>;
+}
+
+export interface TocItem {
+  label: string;
+  href: string;
+  subitems?: TocItem[] | null;
 }
 
 export class EPUB {
@@ -17,6 +24,9 @@ export class EPUB {
   });
   init(): Promise<this>;
   readonly transformTarget: EventTarget;
+  readonly resources: { manifest: { id: string; href: string; mediaType: string | null }[] };
+  readonly toc?: TocItem[] | null;
+  readonly pageList?: TocItem[] | null;
   readonly sections: Section[];
   readonly metadata: { title?: string | Record<string, string>; language?: string | string[]; identifier?: string };
   isExternal(href: string): boolean;

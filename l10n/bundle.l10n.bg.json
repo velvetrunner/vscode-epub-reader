@@ -3,5 +3,8 @@
   "EPUB books": "EPUB книги",
   "Opening the book…": "Книгата се отваря…",
   "This file could not be read: {0}": "Файлът не може да бъде прочетен: {0}",
-  "This book could not be opened: {0}": "Книгата не може да бъде отворена: {0}"
+  "This book could not be opened: {0}": "Книгата не може да бъде отворена: {0}",
+  "This file is not an EPUB book.": "Този файл не е EPUB книга.",
+  "This book is protected with DRM, so it cannot be shown here. Read it in the app of the store it comes from.": "Книгата е защитена с DRM и не може да бъде показана тук. Прочети я в приложението на магазина, от който е.",
+  "This book is protected with DRM ({0}), so it cannot be shown here. Read it in the app of the store it comes from.": "Книгата е защитена с DRM ({0}) и не може да бъде показана тук. Прочети я в приложението на магазина, от който е."
 }

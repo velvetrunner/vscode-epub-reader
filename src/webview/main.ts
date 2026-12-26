@@ -1,5 +1,5 @@
 import type { Strings, ToExtension, ToWebview } from '../shared/protocol';
-import { openBook } from './book';
+import { Book, BookError } from './book';
 import { BookFrame } from './frame';
 
 declare function acquireVsCodeApi(): { postMessage(message: ToExtension): void };
@@ -21,7 +21,7 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 
 async function show(data: Uint8Array): Promise<void> {
   try {
-    const book = await openBook(data);
+    const book = await Book.open(data);
     const frame = new BookFrame(book, url => vscode.postMessage({ type: 'openExternal', url }));
     document.body.append(frame.element);
     await frame.showSection(book.firstSection());
@@ -29,9 +29,15 @@ async function show(data: Uint8Array): Promise<void> {
     frame.element.focus();
   } catch (error) {
     document.querySelector('.book')?.remove();
-    status.textContent = strings.invalid.replace('{0}', error instanceof Error ? error.message : String(error));
+    status.textContent = describe(error);
     document.body.append(status);
   }
+}
+
+function describe(error: unknown): string {
+  if (!(error instanceof BookError)) return strings.invalid.replace('{0}', error instanceof Error ? error.message : String(error));
+  if (error.code === 'protected') return error.detail ? strings.protectedBy.replace('{0}', error.detail) : strings.protected;
+  return strings[error.code].replace('{0}', error.detail);
 }
 
 vscode.postMessage({ type: 'ready' });
