@@ -76,7 +76,7 @@ test('a table without special attributes stays with the browser, and others stan
 });
 
 test('polyfilled formulas follow the text size and keep the colors of the palette', async ({ page }) => {
-  await open(page, mathBook(), { palette: 'dark', flow: 'scroll' });
+  await open(page, mathBook(), { palette: 'dark', flow: 'scroll', size: 100 });
   await goTo(page, 'MathML извън Core');
   const before = await box(page, '#menclose mrow.menclose >> nth=3');
   await tell(page, { type: 'appearance', appearance: { ...DEFAULT_APPEARANCE, palette: 'dark', flow: 'scroll', size: 200 } });
