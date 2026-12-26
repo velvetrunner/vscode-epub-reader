@@ -1,10 +1,26 @@
-# EPUB Reader for VS Code
+# Quiet EPUB Reader
 
-A distraction-free EPUB reader for books in Latin script, Bulgarian Cyrillic and Indic scripts, and for books with MathML. It runs in VS Code on the desktop and in the browser.
+A distraction-free EPUB reader for VS Code, made for books in Latin script, Bulgarian Cyrillic and Indic scripts, and for books with formulas. It works on the desktop and in VS Code for the Web.
 
-**Status:** early development. The reader shows a book as pages (one or two columns) or as a scroll, has a table of contents, opens notes over the page, shows formulas, searches the whole book, and remembers the place. The plan is in [docs/adr](docs/adr/README.md).
+![A book in Bulgarian beside its table of contents](https://raw.githubusercontent.com/velvetrunner/vscode-epub-reader/main/docs/images/contents.png)
 
-## Read
+Open an `.epub` file from the Explorer, or run *EPUB: Open EPUB File…* from the Command Palette.
+
+## What it does
+
+- Shows EPUB 2 and EPUB 3 books as pages, in one or two columns, or as a scroll. The column width is yours to choose.
+- Remembers your place in each book, and shows the printed page and the percent in the status bar.
+- Offers automatic, light, sepia and dark colors. *Automatic* follows the theme of VS Code, high contrast included.
+- Opens footnotes and endnotes over the page, so you do not lose your place.
+- Shows a table of contents that follows your reading.
+- Searches the whole book.
+- Shows MathML, and TeX where a book marks it as a formula, with STIX Two Math.
+- Uses the fonts of the book, obfuscated ones included, or a small collection of its own.
+- Tells you when a book is protected with DRM. It cannot open such books.
+
+![Search results in Sanskrit, marked in the text](https://raw.githubusercontent.com/velvetrunner/vscode-epub-reader/main/docs/images/search.png)
+
+## Keys
 
 | Key | Pages | Scrolling |
 | --- | --- | --- |
@@ -17,36 +33,42 @@ A distraction-free EPUB reader for books in Latin script, Bulgarian Cyrillic and
 | `F3` `Shift+F3` | next, previous result | next, previous result |
 | `Esc` | close the note, remove the marks of the search | close the note, remove the marks of the search |
 
-The mouse wheel and a click in the side margin also turn the page. *EPUB: Appearance…* in the Command Palette, or the button in the title bar of the editor, opens the options for colors, layout, text size and fonts. They apply to all books.
+The mouse wheel and a click in the side margin also turn the page. On a Mac, use `Cmd` for the table of contents and the search.
 
-A book without its own fonts uses the font chosen there. A book with fonts keeps them, unless *Replace the typography of the book* is on. Colors that are hard to read on the chosen background get a darker or lighter shade.
+## Appearance
 
-The table of contents is a tree beside the book that follows the reading. Footnotes and endnotes open over the page. The reader recognizes them by the EPUB and ARIA markup, and by plain superscript links. `<aside>` footnotes are left out of the main text.
+*EPUB: Appearance…*, or its button in the title bar of the editor, opens the options for colors, layout, text size and fonts. They apply to all books.
 
-Formulas use STIX Two Math. The browser shows MathML itself, and the [polyfills of the W3C](https://github.com/w3c/mathml-polyfills) add what it lacks. TeX becomes MathML where a book marks it as a formula: in an element for formulas, or in a chapter that loads MathJax or KaTeX. A formula that is too wide gets smaller, or scrolls sideways with `Shift` and the wheel, or with `Tab` and the arrow keys.
+A book with its own fonts keeps them, unless *Replace the typography of the book* is on. Colors that are hard to read on the chosen background get a darker or lighter shade.
 
-The search ignores case, soft hyphens, zero-width joiners and Vedic accents. A match never splits a letter from its marks, or an akshara: `क` finds neither `कि` nor `क्ष`. Formulas are not searched.
+## Search
 
-A screen reader hears the printed page, the chapter and the percent after each page turn, a new chapter while scrolling, the text of an opened note, and the number of results of a search.
+The search ignores case, soft hyphens, zero-width joiners and Vedic accents. A match never splits a letter from its marks, or an akshara: `क` finds neither `कि` nor `क्ष`, and `и` does not find `й`. Formulas are not searched.
 
-## Develop
+## Formulas
 
-```sh
-npm ci
-npm test              # the webview page in Chromium
-npm run test:desktop  # VS Code for the desktop (on Linux without a display: xvfb-run -a npm run test:desktop)
-npm run test:web      # VS Code for the Web
-npm run package       # builds epub-reader.vsix
-```
+The browser shows MathML itself, and the [polyfills of the W3C](https://github.com/w3c/mathml-polyfills) add what it lacks. A formula that is too wide gets smaller, or scrolls sideways with `Shift` and the wheel, or with `Tab` and the arrow keys.
 
-`npx playwright install chromium` is needed once before the first test. The desktop test downloads VS Code, unless `VSCODE_EXECUTABLE` names an installed one.
+![Formulas on a sepia page](https://raw.githubusercontent.com/velvetrunner/vscode-epub-reader/main/docs/images/formulas.png)
 
-To try the package: Extensions view → `…` → *Install from VSIX…*, then open an `.epub` file.
+## Accessibility
 
-## Security
+Everything works from the keyboard. A screen reader hears the printed page, the chapter and the percent after each page turn, a new chapter while scrolling, the text of an opened note, and the number of search results. The language that the book gives to its text is kept, so the voice can change with it.
 
-Scripts in books never run. Three independent layers see to it: a nonce-only `script-src`, a sandboxed frame without `allow-scripts`, and a sanitizer. A book has no network access.
+## Privacy and security
 
-## Licence
+The reader sends nothing anywhere. A book has no network access, and scripts in books never run. Links to the web open in your browser when you click them.
 
-MIT. Third-party code is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+## Limits
+
+- Books with a fixed layout open without the reading options.
+- Audio in books, highlights and notes of your own are not supported.
+- Scrolling goes through one chapter at a time.
+
+## На български
+
+Четец за EPUB книги, който не отвлича вниманието. Менютата му са на български, когато и VS Code е на български. Книгите на български се показват с българските форми на буквите, а търсенето различава „и“ от „й“. Отвори `.epub` файл от Explorer или с командата *EPUB: Отвори EPUB файл…*.
+
+## Development
+
+See [docs/develop.md](https://github.com/velvetrunner/vscode-epub-reader/blob/main/docs/develop.md). The licence is MIT. Third-party code and fonts are listed in [THIRD_PARTY_NOTICES.md](https://github.com/velvetrunner/vscode-epub-reader/blob/main/THIRD_PARTY_NOTICES.md).

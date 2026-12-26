@@ -5,6 +5,8 @@
 !l10n/**
 !package.json
 !package.nls*.json
+!assets/icon.png
 !README.md
+!CHANGELOG.md
 !LICENSE
 !THIRD_PARTY_NOTICES.md
