@@ -86,6 +86,15 @@ export class Book {
     return section;
   }
 
+  /** The next (1) or previous (-1) chapter in the reading order, or null at the end of the book. */
+  neighbour(from: Section, step: 1 | -1): Section | null {
+    const { sections } = this.epub;
+    for (let i = sections.indexOf(from) + step; i >= 0 && i < sections.length; i += step) {
+      if (sections[i]?.linear !== 'no') return sections[i] ?? null;
+    }
+    return null;
+  }
+
   /** Where a link inside the book leads, or null when its target is not a chapter. */
   resolve(from: Section, href: string): Target | null {
     const [path = '', fragment = ''] = from.resolveHref(href).split('#');

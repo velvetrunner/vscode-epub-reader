@@ -47,11 +47,37 @@ export class BookFrame {
     previous?.unload();
     const doc = this.element.contentDocument;
     if (!doc) throw new Error(`the chapter ${section.id} cannot be shown`);
+    doc.addEventListener('keydown', event => this.#turn(event));
     forwardKeys(doc, window);
     doc.addEventListener('click', event => this.#followLink(event));
     this.#themeStyle = doc.createElementNS('http://www.w3.org/1999/xhtml', 'style') as HTMLStyleElement;
     (doc.head ?? doc.documentElement).prepend(this.#themeStyle);
     this.#applyTheme();
+  }
+
+  /** Left and right change the chapter; Space and Page Up/Down do so at its edges. */
+  #turn(event: KeyboardEvent): void {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    const page = this.element.contentDocument?.scrollingElement;
+    if (!page || !this.#section) return;
+    const atStart = page.scrollTop <= 1;
+    const atEnd = page.scrollTop + page.clientHeight >= page.scrollHeight - 1;
+    const { key, shiftKey } = event;
+    const onControl = !!(event.target as Element | null)?.closest?.('a, button, summary, audio, video');
+    let step: 1 | -1 | undefined;
+    if (key === 'ArrowRight' && !shiftKey) step = 1;
+    else if (key === 'ArrowLeft' && !shiftKey) step = -1;
+    else if (atEnd && ((key === 'PageDown' && !shiftKey) || (key === ' ' && !shiftKey && !onControl))) step = 1;
+    else if (atStart && ((key === 'PageUp' && !shiftKey) || (key === ' ' && shiftKey && !onControl))) step = -1;
+    const next = step && this.book.neighbour(this.#section, step);
+    if (!next) return;
+    event.preventDefault();
+    const toEnd = step === -1 && key !== 'ArrowLeft';
+    void this.showSection(next).then(() => {
+      const shown = this.element.contentDocument?.scrollingElement;
+      if (toEnd && shown) shown.scrollTop = shown.scrollHeight;
+      this.element.focus();
+    });
   }
 
   #applyTheme(): void {

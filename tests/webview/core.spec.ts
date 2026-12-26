@@ -147,3 +147,34 @@ test('links inside the book lead to the chapter and the place', async ({ page })
   await book(page).locator('#back').click();
   await expect(book(page).locator('h1')).toHaveText('Първа');
 });
+
+test('the keys change the chapter in the reading order', async ({ page }) => {
+  const tall = '<div style="height: 3000px"></div><p id="end">край</p>';
+  await openInPage(page, customBook({
+    items: [
+      { path: 'c1.xhtml', data: xhtml('1', '<h1>Корица</h1>') },
+      { path: 'nav.xhtml', data: xhtml('n', '<h1>Извън реда</h1>'), resource: true },
+      { path: 'c2.xhtml', data: xhtml('2', `<h1>Първа</h1>${tall}`) },
+      { path: 'c3.xhtml', data: xhtml('3', '<h1>Втора</h1>') },
+    ],
+  }));
+  const heading = book(page).locator('h1');
+  await expect(heading).toHaveText('Корица');
+  await expect(page.locator('iframe.book')).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowRight');
+  await expect(heading).toHaveText('Първа');
+  await expect(heading).toBeInViewport();
+  await page.keyboard.press('PageDown');
+  await expect(heading).not.toBeInViewport();
+  await expect(heading).toHaveText('Първа');
+  await page.keyboard.press('End');
+  await expect(book(page).locator('#end')).toBeInViewport();
+  await page.keyboard.press('Space');
+  await expect(heading).toHaveText('Втора');
+  await page.keyboard.press('ArrowRight');
+  await expect(heading).toHaveText('Втора');
+  await page.keyboard.press('PageUp');
+  await expect(heading).toHaveText('Първа');
+  await expect(book(page).locator('#end')).toBeInViewport();
+});
