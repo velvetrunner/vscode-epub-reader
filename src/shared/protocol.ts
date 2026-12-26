@@ -12,4 +12,7 @@ export interface Strings {
   opening: string;
   unreadable: string;
   invalid: string;
+  notEpub: string;
+  protected: string;
+  protectedBy: string;
 }

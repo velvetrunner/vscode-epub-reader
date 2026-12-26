@@ -53,6 +53,9 @@ function pageHtml(webview: vscode.Webview, assets: vscode.Uri): string {
     opening: vscode.l10n.t('Opening the book…'),
     unreadable: vscode.l10n.t('This file could not be read: {0}'),
     invalid: vscode.l10n.t('This book could not be opened: {0}'),
+    notEpub: vscode.l10n.t('This file is not an EPUB book.'),
+    protected: vscode.l10n.t('This book is protected with DRM, so it cannot be shown here. Read it in the app of the store it comes from.'),
+    protectedBy: vscode.l10n.t('This book is protected with DRM ({0}), so it cannot be shown here. Read it in the app of the store it comes from.'),
   };
   return `<!DOCTYPE html>
 <html lang="${escapeAttribute(vscode.env.language)}">

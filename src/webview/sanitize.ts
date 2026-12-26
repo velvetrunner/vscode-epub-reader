@@ -6,13 +6,6 @@ const FORBIDDEN = new Set(['script', 'iframe', 'frame', 'frameset', 'object', 'e
 const URL_ATTRIBUTES = new Set(['href', 'src', 'action', 'formaction', 'data', 'poster', 'to', 'from', 'values']);
 const SAFE_META = /^(viewport|description|author|generator)$/i;
 
-export async function sanitizeMarkup(data: unknown, type: string): Promise<string> {
-  const source = data instanceof Blob ? await data.text() : String(data);
-  const doc = new DOMParser().parseFromString(source, type as DOMParserSupportedType);
-  sanitizeDocument(doc);
-  return type === 'text/html' ? `<!DOCTYPE html>${doc.documentElement.outerHTML}` : new XMLSerializer().serializeToString(doc);
-}
-
 export function sanitizeDocument(doc: Document): void {
   for (const element of [...doc.querySelectorAll('*')]) {
     if (isForbidden(element)) {
@@ -35,6 +28,5 @@ function isForbidden(element: Element): boolean {
 
 function isScriptUrl(value: string): boolean {
   // Browsers ignore control characters and spaces inside a URL's scheme.
-  // eslint-disable-next-line no-control-regex
   return /(^|;)(javascript|vbscript):/i.test(value.replace(/[\u0000-\u0020]/g, ''));
 }

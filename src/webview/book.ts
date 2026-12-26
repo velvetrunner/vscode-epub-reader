@@ -1,47 +1,127 @@
-import { BlobReader, BlobWriter, TextWriter, ZipReader, configure, type FileEntry } from '@zip.js/zip.js';
 import { EPUB, type Section } from '../vendor/foliate-js/epub';
-import { sanitizeMarkup } from './sanitize';
+import { Archive, decodePath } from './archive';
+import { bookLanguage, ensureLanguage } from './language';
+import { protectionName, readEncryption } from './protection';
+import { sanitizeDocument } from './sanitize';
 
-configure({ useWebWorkers: false });
+export type BookErrorCode = 'notEpub' | 'protected' | 'invalid';
 
-const MARKUP = /^(application\/xhtml\+xml|text\/html|image\/svg\+xml)$/;
-
-export interface Book {
-  readonly title: string;
-  readonly epub: EPUB;
-  firstSection(): Section;
+export class BookError extends Error {
+  constructor(
+    readonly code: BookErrorCode,
+    readonly detail = '',
+  ) {
+    super(`${code}: ${detail}`);
+  }
 }
 
-export async function openBook(data: Uint8Array): Promise<Book> {
-  const zip = new ZipReader(new BlobReader(new Blob([data as Uint8Array<ArrayBuffer>])));
-  const entries = new Map<string, FileEntry>();
-  for (const entry of await zip.getEntries()) if (!entry.directory) entries.set(entry.filename, entry);
+export interface Target {
+  readonly section: Section;
+  readonly fragment: string;
+}
 
-  const epub = new EPUB({
-    loadText: async name => (await entries.get(name)?.getData(new TextWriter())) ?? null,
-    loadBlob: async name => (await entries.get(name)?.getData(new BlobWriter())) ?? null,
-    getSize: name => entries.get(name)?.uncompressedSize ?? 0,
-  });
-  await epub.init();
+const XHTML = 'application/xhtml+xml';
+const MARKUP = new Set([XHTML, 'text/html', 'image/svg+xml']);
+/** Types that EPUB 2 books and careless tools give to ordinary chapters. */
+const CHAPTER_ALIASES = new Set(['text/x-oeb1-document', 'application/xml', 'text/xml', 'application/xhtml', '']);
 
-  epub.transformTarget.addEventListener('load', event => {
-    const { detail } = event as CustomEvent<{ isScript: boolean; allow: boolean }>;
-    if (detail.isScript) detail.allow = false;
-  });
-  epub.transformTarget.addEventListener('data', event => {
-    const { detail } = event as CustomEvent<{ data: unknown; type: string }>;
-    if (MARKUP.test(detail.type)) detail.data = Promise.resolve(detail.data).then(data => sanitizeMarkup(data, detail.type));
-  });
+export class Book {
+  readonly title: string;
+  readonly language: string | null;
 
-  return {
-    title: localized(epub.metadata.title) || 'EPUB',
-    epub,
-    firstSection() {
-      const section = epub.sections.find(s => s.linear !== 'no') ?? epub.sections[0];
-      if (!section) throw new Error('the book has no chapters');
-      return section;
-    },
-  };
+  private constructor(readonly epub: EPUB) {
+    this.title = localized(epub.metadata.title) || 'EPUB';
+    this.language = bookLanguage(epub.metadata.language);
+    epub.transformTarget.addEventListener('load', event => {
+      const { detail } = event as CustomEvent<{ isScript: boolean; allow: boolean }>;
+      if (detail.isScript) detail.allow = false;
+    });
+    epub.transformTarget.addEventListener('data', event => {
+      const { detail } = event as CustomEvent<{ data: unknown; type: string }>;
+      const type = detail.type;
+      if (MARKUP.has(type)) detail.data = Promise.resolve(detail.data).then(data => this.prepare(String(data), type));
+      // The text is already decoded, so an encoding declared inside it no longer applies.
+      if (MARKUP.has(type) || type === 'text/css') detail.type = `${type}; charset=utf-8`;
+    });
+  }
+
+  static async open(data: Uint8Array): Promise<Book> {
+    const archive = await Archive.open(data).catch(() => {
+      throw new BookError('notEpub');
+    });
+    if (archive.encrypted) throw new BookError('protected');
+    const container = await containerOf(archive);
+    const encryption = await readEncryption(archive);
+
+    const epub = new EPUB({
+      loadText: async name => {
+        if (name === 'META-INF/container.xml') return container;
+        if (name === 'META-INF/encryption.xml') return encryption.xml;
+        return archive.text(name);
+      },
+      loadBlob: name => archive.blob(name),
+      getSize: name => archive.size(name),
+    });
+    try {
+      await epub.init();
+    } catch (error) {
+      if (encryption.locked.size) throw new BookError('protected', await protectionName(archive));
+      throw new BookError('invalid', error instanceof Error ? error.message : String(error));
+    }
+
+    if (epub.sections.some(section => encryption.locked.has(section.id))) {
+      throw new BookError('protected', await protectionName(archive));
+    }
+    const chapters = new Set(epub.sections.map(section => section.id));
+    for (const item of epub.resources.manifest) {
+      if (chapters.has(item.href) && CHAPTER_ALIASES.has(item.mediaType ?? '')) item.mediaType = XHTML;
+    }
+    if (!epub.sections.some(section => archive.has(section.id))) throw new BookError('invalid', 'no chapters');
+    return new Book(epub);
+  }
+
+  firstSection(): Section {
+    const section = this.epub.sections.find(s => s.linear !== 'no') ?? this.epub.sections[0];
+    if (!section) throw new BookError('invalid', 'no chapters');
+    return section;
+  }
+
+  /** The next (1) or previous (-1) chapter in the reading order, or null at the end of the book. */
+  neighbour(from: Section, step: 1 | -1): Section | null {
+    const { sections } = this.epub;
+    for (let i = sections.indexOf(from) + step; i >= 0 && i < sections.length; i += step) {
+      if (sections[i]?.linear !== 'no') return sections[i] ?? null;
+    }
+    return null;
+  }
+
+  /** Where a link inside the book leads, or null when its target is not a chapter. */
+  resolve(from: Section, href: string): Target | null {
+    const [path = '', fragment = ''] = from.resolveHref(href).split('#');
+    const section = this.epub.sections.find(s => s.id === path) ?? this.epub.sections.find(s => s.id === decodePath(path));
+    return section ? { section, fragment: decodePath(fragment) } : null;
+  }
+
+  private prepare(markup: string, type: string): string {
+    const doc = new DOMParser().parseFromString(markup, type as DOMParserSupportedType);
+    sanitizeDocument(doc);
+    if (type !== 'image/svg+xml') ensureLanguage(doc, this.language);
+    return type === 'text/html' ? `<!DOCTYPE html>${doc.documentElement.outerHTML}` : new XMLSerializer().serializeToString(doc);
+  }
+}
+
+/** Without container.xml the only package document in the archive is still a good guess. */
+async function containerOf(archive: Archive): Promise<string> {
+  const container = await archive.text('META-INF/container.xml');
+  if (container) return container;
+  const opf = archive.names().find(name => /\.opf$/i.test(name));
+  if (!opf) throw new BookError('notEpub');
+  const doc = document.implementation.createDocument('urn:oasis:names:tc:opendocument:xmlns:container', 'container');
+  const rootfile = doc.createElementNS(doc.documentElement.namespaceURI, 'rootfile');
+  rootfile.setAttribute('full-path', opf);
+  rootfile.setAttribute('media-type', 'application/oebps-package+xml');
+  doc.documentElement.append(rootfile);
+  return new XMLSerializer().serializeToString(doc);
 }
 
 /** foliate-js gives a string, or a map from language to string. */
