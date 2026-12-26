@@ -2,6 +2,7 @@ import { EPUB, type Section } from '../vendor/foliate-js/epub';
 import { Archive, decodePath } from './archive';
 import { adaptCss } from './bookCss';
 import { bookLanguage, ensureLanguage } from './language';
+import { isHiddenNote } from './notes';
 import { protectionName, readEncryption } from './protection';
 import { sanitizeDocument } from './sanitize';
 
@@ -132,6 +133,7 @@ export class Book {
   private prepare(markup: string, type: string): string {
     const doc = new DOMParser().parseFromString(markup, type as DOMParserSupportedType);
     sanitizeDocument(doc);
+    for (const aside of doc.querySelectorAll('aside')) if (isHiddenNote(aside)) aside.setAttribute('data-reader-note', '');
     if (!this.fixedLayout) {
       for (const style of doc.querySelectorAll('style')) style.textContent = adaptCss(style.textContent ?? '');
       for (const element of doc.querySelectorAll('[style]')) element.setAttribute('style', adaptCss(element.getAttribute('style') ?? ''));

@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { contentSecurityPolicy } from '../shared/csp';
-import { readAppearance, type Appearance } from '../shared/appearance';
+import { RANGES, readAppearance, type Appearance } from '../shared/appearance';
 import type { Position, Progress, Strings, ToExtension, ToWebview } from '../shared/protocol';
 
 const APPEARANCE = 'appearance';
@@ -39,12 +39,19 @@ export class EpubEditorProvider implements vscode.CustomReadonlyEditorProvider {
     webview.html = pageHtml(webview, dist);
   }
 
-  /** Opens the options in the book that the person is reading. */
-  async showAppearance(): Promise<void> {
+  /** Opens a panel in the book that the person is reading. */
+  async show(what: 'showAppearance' | 'toggleContents'): Promise<void> {
     const panel = this.#active();
     if (!panel) return;
     panel.reveal();
-    await send(panel, { type: 'showAppearance' });
+    await send(panel, { type: what });
+  }
+
+  async changeSize(steps: 1 | -1): Promise<void> {
+    const appearance = readAppearance(this.context.globalState.get(APPEARANCE));
+    const changed = readAppearance({ ...appearance, size: appearance.size + steps * RANGES.size.step });
+    await this.context.globalState.update(APPEARANCE, changed);
+    for (const panel of this.#panels.keys()) await send(panel, { type: 'appearance', appearance: changed, announce: panel.active });
   }
 
   async #receive(document: vscode.CustomDocument, panel: vscode.WebviewPanel, message: ToExtension): Promise<void> {
@@ -93,10 +100,11 @@ export class EpubEditorProvider implements vscode.CustomReadonlyEditorProvider {
     this.#status.text = progress.page
       ? vscode.l10n.t('p. {0} · {1}%', progress.page, percent)
       : vscode.l10n.t('{0}%', percent);
-    this.#status.tooltip = progress.page
+    const place = progress.page
       ? vscode.l10n.t('Page {0} of the printed edition, {1}% of the book read', progress.page, percent)
       : vscode.l10n.t('{0}% of the book read', percent);
-    this.#status.accessibilityInformation = { label: this.#status.tooltip };
+    this.#status.tooltip = [progress.chapter, place].filter(Boolean).join('\n');
+    this.#status.accessibilityInformation = { label: [progress.chapter, place].filter(Boolean).join(', ') };
     this.#status.show();
   }
 }
@@ -149,6 +157,12 @@ function pageHtml(webview: vscode.Webview, dist: vscode.Uri): string {
     system: vscode.l10n.t('From the system'),
     override: vscode.l10n.t('Replace the typography of the book'),
     overrideHint: vscode.l10n.t('Use this font and line height also where the book sets its own.'),
+    contents: vscode.l10n.t('Contents'),
+    noContents: vscode.l10n.t('This book has no table of contents.'),
+    note: vscode.l10n.t('Note {0}'),
+    showInBook: vscode.l10n.t('Show in the book'),
+    page: vscode.l10n.t('Page {0}'),
+    sizeChanged: vscode.l10n.t('Text size {0}%'),
     em: vscode.l10n.t('{0} em'),
     percent: vscode.l10n.t('{0}%'),
   };

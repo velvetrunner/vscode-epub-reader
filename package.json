@@ -2,7 +2,7 @@
   "name": "vscode-epub-reader",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "publisher": "velvetrunner",
   "license": "MIT",
   "private": true,
@@ -56,27 +56,68 @@
         "category": "EPUB"
       },
       {
+        "command": "epubReader.contents",
+        "title": "%command.contents%",
+        "category": "EPUB",
+        "icon": "$(list-tree)"
+      },
+      {
         "command": "epubReader.appearance",
         "title": "%command.appearance%",
         "category": "EPUB",
         "icon": "$(text-size)"
+      },
+      {
+        "command": "epubReader.largerText",
+        "title": "%command.largerText%",
+        "category": "EPUB"
+      },
+      {
+        "command": "epubReader.smallerText",
+        "title": "%command.smallerText%",
+        "category": "EPUB"
       }
     ],
     "menus": {
       "editor/title": [
         {
+          "command": "epubReader.contents",
+          "when": "activeCustomEditorId == epubReader.book",
+          "group": "navigation@1"
+        },
+        {
           "command": "epubReader.appearance",
           "when": "activeCustomEditorId == epubReader.book",
-          "group": "navigation"
+          "group": "navigation@2"
         }
       ],
       "commandPalette": [
         {
+          "command": "epubReader.contents",
+          "when": "activeCustomEditorId == epubReader.book"
+        },
+        {
           "command": "epubReader.appearance",
+          "when": "activeCustomEditorId == epubReader.book"
+        },
+        {
+          "command": "epubReader.largerText",
+          "when": "activeCustomEditorId == epubReader.book"
+        },
+        {
+          "command": "epubReader.smallerText",
           "when": "activeCustomEditorId == epubReader.book"
         }
       ]
-    }
+    },
+    "keybindings": [
+      {
+        "command": "epubReader.contents",
+        "key": "ctrl+shift+o",
+        "mac": "cmd+shift+o",
+        "when": "activeCustomEditorId == epubReader.book"
+      }
+    ]
   },
   "scripts": {
     "build": "node esbuild.mjs",

@@ -33,6 +33,12 @@ const strings: Strings = {
   system: 'System',
   override: 'Replace the typography of the book',
   overrideHint: 'Also where the book sets its own.',
+  contents: 'Contents',
+  noContents: 'No contents',
+  note: 'Note {0}',
+  showInBook: 'Show in the book',
+  page: 'Page {0}',
+  sizeChanged: 'Text size {0}%',
   em: '{0} em',
   percent: '{0}%',
 };
@@ -52,7 +58,7 @@ export async function openInPage(page: Page, book: Uint8Array, options: { appear
     return route.fulfill({
       contentType: 'text/html; charset=utf-8',
       body: `<!DOCTYPE html><html><head><meta http-equiv="Content-Security-Policy" content="${contentSecurityPolicy('n', ORIGIN)}"><link rel="stylesheet" href="/main.css"></head>
-<body ${options.body ?? ''} data-fonts="${ORIGIN}/fonts" data-strings='${JSON.stringify(strings)}'><script nonce="n">window.sent = []; window.acquireVsCodeApi = () => ({ postMessage: m => { sent.push(m); if (m.type === 'opened') window.postMessage({ type: 'position', position: ${JSON.stringify(options.position ?? null)} }); } });</script><script nonce="n" src="/main.js"></script></body></html>`,
+<body ${options.body ?? ''} data-fonts="${ORIGIN}/fonts" data-strings='${JSON.stringify(strings)}'><script nonce="n">window.sent = []; window.acquireVsCodeApi = () => ({ getState: () => undefined, setState: () => undefined, postMessage: m => { sent.push(m); if (m.type === 'opened') window.postMessage({ type: 'position', position: ${JSON.stringify(options.position ?? null)} }); } });</script><script nonce="n" src="/main.js"></script></body></html>`,
     });
   });
   await page.goto(ORIGIN);

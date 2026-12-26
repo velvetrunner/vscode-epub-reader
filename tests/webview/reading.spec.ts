@@ -85,14 +85,19 @@ test('pages: text is never cut and never skipped', async ({ page }) => {
 
 test('the same text stays in view when the window, the size and the layout change', async ({ page }) => {
   await open(page, novel());
-  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
   const cfi = (await progress(page)).cfi;
   const id = (await firstParagraph(page))!;
   // toBeInViewport sees only the first part of a paragraph that runs over two pages.
   const visible = () =>
     expect.poll(() => book(page).locator(`#${id}`).evaluate(p => [...p.getClientRects()].some(r => r.right > 1 && r.left < p.ownerDocument.defaultView!.innerWidth && r.bottom > 1 && r.top < p.ownerDocument.defaultView!.innerHeight))).toBe(true);
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowRight');
+  const { fraction } = await progress(page);
   await page.setViewportSize({ width: 700, height: 600 });
   await visible();
+  // The progress follows the new number of pages.
+  await expect.poll(async () => (await progress(page)).fraction).not.toBe(fraction);
   for (const change of [{ size: 200 }, { flow: 'scroll' }, { width: 24 }, { flow: 'pages', columns: 1, size: 90 }] as Partial<Appearance>[]) {
     await tell(page, { type: 'appearance', appearance: { ...DEFAULT_APPEARANCE, ...change } });
     await page.waitForTimeout(100);

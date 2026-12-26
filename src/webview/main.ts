@@ -1,10 +1,17 @@
 import type { Appearance } from '../shared/appearance';
 import type { Position, Strings, ToExtension, ToWebview } from '../shared/protocol';
+import { Announcer } from './announcer';
 import { Book, BookError } from './book';
-import { BookFrame } from './frame';
+import { BookFrame, type Location, type Reason } from './frame';
 import { AppearancePanel } from './panel';
+import { ContentsPanel } from './toc';
 
-declare function acquireVsCodeApi(): { postMessage(message: ToExtension): void };
+/** What the page remembers while its tab is hidden. */
+interface State {
+  contents?: boolean;
+}
+
+declare function acquireVsCodeApi(): { postMessage(message: ToExtension): void; getState(): State | undefined; setState(state: State): void };
 
 const vscode = acquireVsCodeApi();
 const strings = JSON.parse(document.body.dataset['strings'] ?? '{}') as Strings;
@@ -16,6 +23,9 @@ status.setAttribute('role', 'status');
 document.body.append(status);
 status.textContent = strings.opening;
 
+const announcer = new Announcer();
+let contents: ContentsPanel | undefined;
+let chapter: string | null = null;
 let frame: BookFrame | undefined;
 let panel: AppearancePanel | undefined;
 let receivePosition: (position: Position | null) => void = () => undefined;
@@ -32,15 +42,19 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
       return receivePosition(message.position);
     case 'appearance':
       panel?.update(message.appearance);
+      if (message.announce) announcer.say(strings.sizeChanged.replace('{0}', String(message.appearance.size)));
       return void frame?.setAppearance(message.appearance);
     case 'showAppearance':
       return panel?.toggle();
+    case 'toggleContents':
+      return contents?.toggle();
   }
 });
 
 // VS Code focuses the page; the reader wants the book, or the open dialog.
 window.addEventListener('focus', () => {
-  if (!panel?.element.open) frame?.element.focus();
+  if (panel?.element.open || contents?.element.contains(document.activeElement)) return;
+  frame?.focus();
 });
 
 async function show(data: Uint8Array, appearance: Appearance): Promise<void> {
@@ -48,13 +62,29 @@ async function show(data: Uint8Array, appearance: Appearance): Promise<void> {
     const book = await Book.open(data);
     const position = new Promise<Position | null>(resolve => (receivePosition = resolve));
     vscode.postMessage({ type: 'opened', key: book.key, fixedLayout: book.fixedLayout });
-    const opened = new BookFrame(book, appearance, fonts, {
-      openExternal: url => vscode.postMessage({ type: 'openExternal', url }),
-      moved: progress => vscode.postMessage({ type: 'progress', key: book.key, progress }),
+    const stage = document.createElement('main');
+    stage.className = 'stage';
+    const tree = new ContentsPanel(book.epub.toc ?? [], book.language, strings, {
+      go: item => item.href && opened.open(item.href),
+      leave: () => opened.focus(),
+      toggled: open => vscode.setState({ contents: open }),
     });
-    document.body.append(opened.element);
+    const opened = new BookFrame(book, appearance, fonts, stage, strings, {
+      openExternal: url => vscode.postMessage({ type: 'openExternal', url }),
+      moved: (location, reason) => {
+        const { entry, ...progress } = location;
+        vscode.postMessage({ type: 'progress', key: book.key, progress });
+        tree.follow(entry);
+        announce(location, reason);
+      },
+      noteOpened: (text, language) => announcer.say(text, language),
+    });
+    stage.append(opened.element);
+    document.body.append(tree.element, stage, announcer.element);
+    if (vscode.getState()?.contents) tree.toggle(true, false);
     await opened.restore(await position);
     frame = opened;
+    contents = tree;
     panel = new AppearancePanel(
       appearance,
       strings,
@@ -62,16 +92,30 @@ async function show(data: Uint8Array, appearance: Appearance): Promise<void> {
         void opened.setAppearance(changed);
         if (final) vscode.postMessage({ type: 'appearance', appearance: changed });
       },
-      () => opened.element.focus(),
+      () => opened.focus(),
     );
     document.body.append(panel.element);
     status.remove();
-    opened.element.focus();
+    opened.focus();
   } catch (error) {
-    document.querySelector('.book')?.remove();
+    document.querySelectorAll('.stage, .contents').forEach(element => element.remove());
     status.textContent = describe(error);
     document.body.append(status);
   }
+}
+
+/** Every page turn says the new place. Scrolling says only a new chapter. */
+function announce(location: Location, reason: Reason): void {
+  const newChapter = location.chapter !== chapter;
+  chapter = location.chapter;
+  if (reason === 'silent') return;
+  if (reason === 'scroll') {
+    if (newChapter && chapter) announcer.say(chapter);
+    return;
+  }
+  const page = location.page && strings.page.replace('{0}', location.page);
+  const percent = strings.percent.replace('{0}', String(Math.floor(location.fraction * 100 + 1e-6)));
+  announcer.say([page, chapter, percent].filter(Boolean).join(', '));
 }
 
 function describe(error: unknown): string {

@@ -36,6 +36,12 @@ export async function checkReader(window: Page): Promise<void> {
   // The reader's own font arrives from the extension's folder.
   await expect.poll(() => book.evaluate(() => [...document.fonts].some(font => /Reader Serif/.test(font.family) && font.status === 'loaded'))).toBe(true);
   await expect(window.locator('.statusbar')).toContainText('100%');
+
+  await window.getByRole('button', { name: /^Contents/ }).click();
+  const page = window.frameLocator('iframe.webview.ready').frameLocator('iframe[title]').first();
+  await expect(page.getByRole('treeitem', { name: 'Глава първа' })).toBeFocused();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('tree')).toBeHidden();
 }
 
 /** VS Code keeps the position and the appearance after the book is closed. */

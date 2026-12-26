@@ -11,6 +11,8 @@ export interface Position {
 export interface Progress extends Position {
   /** The page of the printed edition, when the book has a page list. */
   page: string | null;
+  /** The entry of the table of contents. */
+  chapter: string | null;
 }
 
 /** Messages between the extension and the webview. */
@@ -18,8 +20,10 @@ export type ToWebview =
   | { type: 'open'; data: Uint8Array; appearance: Appearance }
   | { type: 'unreadable'; reason: string }
   | { type: 'position'; position: Position | null }
-  | { type: 'appearance'; appearance: Appearance }
-  | { type: 'showAppearance' };
+  /** `announce` is set when a command changed the text size, so that a screen reader says the new one. */
+  | { type: 'appearance'; appearance: Appearance; announce?: boolean }
+  | { type: 'showAppearance' }
+  | { type: 'toggleContents' };
 
 export type ToExtension =
   | { type: 'ready' }
@@ -58,6 +62,12 @@ export interface Strings {
   system: string;
   override: string;
   overrideHint: string;
+  contents: string;
+  noContents: string;
+  note: string;
+  showInBook: string;
+  page: string;
+  sizeChanged: string;
   em: string;
   percent: string;
 }

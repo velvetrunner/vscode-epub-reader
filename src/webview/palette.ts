@@ -1,5 +1,5 @@
 import type { Appearance } from '../shared/appearance';
-import { isDark, mix, parseColor, readable, toCss, type Rgb } from './color';
+import { contrast, isDark, mix, parseColor, readable, toCss, type Rgb } from './color';
 
 export interface Palette {
   readonly text: Rgb;
@@ -39,6 +39,17 @@ function themeColor(name: string, fallback: Rgb): Rgb {
   return [color[0], color[1], color[2]];
 }
 
+/**
+ * A dark palette turns the book's black and gray text into its own text color, or a gray as strong as the original.
+ * Other colors get only as light as they need to be, so they stay recognizable.
+ */
+function shade(color: Rgb, background: Rgb, darkText: Rgb | null): Rgb {
+  const neutral = Math.max(...color) - Math.min(...color) < 32;
+  if (!darkText || !neutral || contrast(color, background) >= 7) return readable(color, background);
+  const strength = Math.min(contrast(color, [255, 255, 255]), contrast(darkText, background));
+  return strength >= 7 ? readable(darkText, background) : readable(color, background, Math.max(4.5, strength));
+}
+
 const COLORED = 'data-reader-color';
 const originals = new WeakMap<Element, string | null>();
 
@@ -74,7 +85,7 @@ export function fixColors(doc: Document, palette: Palette): void {
       const text = parseColor(style.color);
       if (text) {
         const seen = mix(background, [text[0], text[1], text[2]], text[3]);
-        const fixed = readable(seen, background);
+        const fixed = shade(seen, background, dark ? palette.text : null);
         if (toCss(fixed) !== toCss(seen)) color = toCss(fixed);
       }
     }
