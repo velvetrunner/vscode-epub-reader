@@ -1,0 +1,28 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { expect, test } from '@playwright/test';
+import { open } from '@vscode/test-web';
+import { plainBook } from '../fixtures/books';
+import { checkReader } from './reader';
+
+test('web: opens a book from a virtual workspace', async ({ page }) => {
+  const root = mkdtempSync(path.join(tmpdir(), 'epub-'));
+  writeFileSync(path.join(root, 'book.epub'), plainBook());
+  const server = await open({
+    browserType: 'none',
+    quality: 'stable',
+    port: 3100,
+    extensionDevelopmentPath: path.resolve('.'),
+    folderPath: root,
+  });
+  try {
+    await page.goto('http://localhost:3100');
+    await page.getByRole('treeitem', { name: 'book.epub' }).dblclick({ timeout: 60_000 });
+    await checkReader(page);
+    await expect(page.locator('.statusbar')).toBeVisible();
+    await page.screenshot({ path: 'test-results/web.png' });
+  } finally {
+    server.dispose();
+  }
+});

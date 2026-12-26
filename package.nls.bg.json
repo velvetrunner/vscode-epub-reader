@@ -1,0 +1,6 @@
+{
+  "displayName": "EPUB четец",
+  "description": "EPUB четец, който не отвлича вниманието, за книги на латиница, българска кирилица и индийски азбуки, и за книги с MathML.",
+  "editor.displayName": "EPUB четец",
+  "command.openFile": "Отвори EPUB файл…"
+}

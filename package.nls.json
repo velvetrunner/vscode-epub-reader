@@ -1,0 +1,6 @@
+{
+  "displayName": "EPUB Reader",
+  "description": "A distraction-free EPUB reader for Latin, Bulgarian Cyrillic and Indic scripts, and for books with MathML.",
+  "editor.displayName": "EPUB Reader",
+  "command.openFile": "Open EPUB File…"
+}
