@@ -130,6 +130,20 @@ for (const flow of ['pages', 'scroll'] as const) {
   });
 }
 
+test('a slow font does not hold back the book, and does not move the place', async ({ page }) => {
+  await open(page, novel());
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+  const position = await progress(page);
+  const id = await firstParagraph(page);
+  await open(page, novel(), {}, { position, fontDelay: 2500 });
+  await expect(page.locator('iframe.book')).not.toHaveClass(/loading/);
+  const loaded = () => book(page).locator('html').evaluate(r => [...r.ownerDocument.fonts].some(f => f.status === 'loaded'));
+  expect(await loaded()).toBe(false);
+  await expect.poll(loaded).toBe(true);
+  await expect.poll(async () => (await progress(page)).fraction).toBe(position.fraction);
+  expect(await firstParagraph(page)).toBe(id);
+});
+
 test('the book is recognized by its identifier and title, or by its content', async ({ page }) => {
   const key = async (metadata: string) => {
     await openInPage(page, customBook({ metadata, items: [chapter(1, 1)] }));

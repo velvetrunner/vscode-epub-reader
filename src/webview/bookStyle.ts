@@ -6,6 +6,9 @@ import { defaultCss, forcedCss, variables, type Geometry } from './readerCss';
 
 const XHTML = 'http://www.w3.org/1999/xhtml';
 
+const FONT_WAIT = 1000;
+const atMost = (ms: number, wait: Promise<unknown>) => Promise.race([wait, new Promise(resolve => setTimeout(resolve, ms))]);
+
 /** The reader's styles in one loaded chapter. */
 export class BookStyle {
   readonly #root: HTMLElement;
@@ -27,12 +30,14 @@ export class BookStyle {
 
   /** The first styling of a chapter. `layout` runs each time the size of the text may have changed. */
   async prepare(appearance: Appearance, layout: () => void): Promise<void> {
+    if (!this.book.fixedLayout) this.#defaults.textContent = defaultCss('');
     layout();
     this.#scaleRoot(appearance);
-    await this.applyFonts(appearance);
+    // A slow font does not hold back the book. When it arrives later, the chapter is laid out again.
+    await atMost(FONT_WAIT, this.applyFonts(appearance));
     layout();
     // Fonts load only when some text needs them, which is after the first layout.
-    await Promise.race([this.doc.fonts.ready, new Promise(resolve => setTimeout(resolve, 1000))]);
+    await atMost(FONT_WAIT, this.doc.fonts.ready);
     layout();
   }
 

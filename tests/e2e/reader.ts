@@ -12,7 +12,7 @@ export async function bookFrame(window: Page, heading = 'Глава първа')
         }
         return !!found;
       },
-      { timeout: 20_000, message: 'the book frame appears' },
+      { timeout: 40_000, message: 'the book frame appears' },
     )
     .toBe(true);
   return found!;

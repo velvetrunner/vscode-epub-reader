@@ -44,9 +44,9 @@ const strings: Strings = {
 };
 
 /** The webview page with its real policy, and a stand-in for the VS Code API that keeps the messages. */
-export async function openInPage(page: Page, book: Uint8Array, options: { appearance?: Partial<Appearance>; position?: Position; body?: string } = {}): Promise<string[]> {
+export async function openInPage(page: Page, book: Uint8Array, options: { appearance?: Partial<Appearance>; position?: Position; body?: string; fontDelay?: number } = {}): Promise<string[]> {
   const requests: string[] = [];
-  await page.route('**/*', route => {
+  await page.route('**/*', async route => {
     const url = new URL(route.request().url());
     if (url.origin !== ORIGIN) {
       requests.push(url.href);
@@ -54,7 +54,10 @@ export async function openInPage(page: Page, book: Uint8Array, options: { appear
     }
     if (url.pathname === '/main.js') return route.fulfill({ contentType: 'text/javascript', body: readFileSync('dist/webview/main.js') });
     if (url.pathname === '/main.css') return route.fulfill({ contentType: 'text/css', body: readFileSync('dist/webview/main.css') });
-    if (url.pathname.startsWith('/fonts/')) return route.fulfill({ contentType: 'font/woff2', body: readFileSync(`assets${url.pathname}`) });
+    if (url.pathname.startsWith('/fonts/')) {
+      if (options.fontDelay) await new Promise(resolve => setTimeout(resolve, options.fontDelay));
+      return route.fulfill({ contentType: 'font/woff2', body: readFileSync(`assets${url.pathname}`) });
+    }
     return route.fulfill({
       contentType: 'text/html; charset=utf-8',
       body: `<!DOCTYPE html><html><head><meta http-equiv="Content-Security-Policy" content="${contentSecurityPolicy('n', ORIGIN)}"><link rel="stylesheet" href="/main.css"></head>
