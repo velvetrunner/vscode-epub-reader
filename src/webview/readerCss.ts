@@ -1,6 +1,7 @@
 import type { Appearance } from '../shared/appearance';
 import { isDark, toCss } from './color';
-import { fontFamily } from './fonts';
+import { fontFamily, mathTextFamily } from './fonts';
+import { LINE_ART } from './images';
 import type { Palette } from './palette';
 
 export interface Geometry {
@@ -16,6 +17,13 @@ export interface Geometry {
 }
 
 const NOT_CODE = ':not(pre, code, kbd, samp, tt, pre *, code *, math, math *, svg, svg *)';
+
+/** Formulas always use STIX, whatever the book sets for the text around them. */
+const MATH_CSS = `math, math * { font-family: "Reader Math", math !important; }
+math mtext, math mtext *, math ms { font-family: var(--reader-math-text) !important; }
+math { line-height: normal; text-indent: 0; letter-spacing: normal; word-spacing: normal; overflow-wrap: normal; break-inside: avoid; }
+math [href] { color: var(--reader-link); cursor: pointer; }
+math[data-reader-wide] { display: block math !important; max-width: 100% !important; overflow: auto hidden !important; }`;
 
 /** Rules that come before the publisher's, so any rule of the book wins over them. */
 export function defaultCss(faces: string): string {
@@ -36,6 +44,7 @@ export function variables(appearance: Appearance, palette: Palette, page: Geomet
   return {
     '--reader-scale': String(appearance.size / 100),
     '--reader-font': fontFamily(appearance),
+    '--reader-math-text': mathTextFamily(appearance),
     '--reader-line-height': String(appearance.lineHeight / 100),
     '--reader-text': toCss(palette.text),
     '--reader-background': toCss(palette.background),
@@ -47,6 +56,10 @@ export function variables(appearance: Appearance, palette: Palette, page: Geomet
   };
 }
 
+/** A book with a fixed layout keeps everything but the font of its formulas. */
+export const fixedCss = `html { background: var(--reader-background); } [data-reader-note] { display: none !important; }
+${MATH_CSS}`;
+
 /** Rules that come after the publisher's and win over them. */
 export function forcedCss(appearance: Appearance, palette: Palette, page: Geometry, forceFont: boolean): string {
   const rules = [
@@ -54,12 +67,14 @@ export function forcedCss(appearance: Appearance, palette: Palette, page: Geomet
     'body { background: none !important; }',
     '[data-reader-note] { display: none !important; }',
     'html, body { writing-mode: horizontal-tb !important; }',
+    MATH_CSS,
     page.flow === 'pages' ? pagesCss(page) : scrollCss(page),
   ];
+  if (isDark(palette.background)) rules.push(`[${LINE_ART}] { filter: invert(1) !important; }`);
   if (forceFont || appearance.override) rules.push(`body, body *${NOT_CODE} { font-family: var(--reader-font) !important; }`);
   if (appearance.override) rules.push('body, p, li, dt, dd, div, blockquote, td, th { line-height: var(--reader-line-height) !important; }');
   if (palette.highContrast) {
-    rules.push('body * { color: inherit !important; background-color: transparent !important; border-color: currentColor !important; text-shadow: none !important; }');
+    rules.push('body * { color: inherit !important; } body *:not(math *), body [mathbackground] { background-color: transparent !important; } body * { border-color: currentColor !important; text-shadow: none !important; }');
     rules.push('body a:any-link, body a:any-link * { color: var(--reader-link) !important; text-decoration: underline !important; }');
   }
   return rules.join('\n');

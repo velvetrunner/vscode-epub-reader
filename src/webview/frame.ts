@@ -5,6 +5,7 @@ import { anchorRect, cfiSection, firstVisible, fromCfi, toCfi } from './anchor';
 import type { Book, Target } from './book';
 import { BookStyle } from './bookStyle';
 import { forwardKeys } from './keys';
+import { clickWithEnter, linkAt } from './links';
 import { findFragment, flatten, Marks } from './marks';
 import { NotePopup } from './notePopup';
 import { noteReference } from './notes';
@@ -27,6 +28,13 @@ export interface Location extends Progress {
   readonly entry: TocItem | null;
 }
 
+/** Whether the target is in a wide formula that can still scroll in this direction. */
+function scrollsSideways(target: EventTarget | null, direction: 1 | -1): boolean {
+  const formula = (target as Element | null)?.closest?.('math[data-reader-wide]');
+  if (!formula) return false;
+  return direction === 1 ? formula.scrollLeft + formula.clientWidth < formula.scrollWidth - 1 : formula.scrollLeft > 1;
+}
+
 /** The isolated frame that shows one chapter of the book, as pages or as a scroll. */
 export class BookFrame {
   readonly element = document.createElement('iframe');
@@ -44,6 +52,7 @@ export class BookFrame {
   /** The scroll offset that the reader itself set, to tell it from a scroll by the person or the browser. */
   #expected = 0;
   #busy = false;
+  #loading: Promise<void> | undefined;
   #style: BookStyle | undefined;
   #lastWheel = 0;
   #lastWheelTurn = 0;
@@ -83,7 +92,9 @@ export class BookFrame {
     stage.addEventListener('wheel', event => this.#onWheel(event), { passive: false });
     document.addEventListener('keydown', event => {
       // Keys from the book arrive here too, as copies for VS Code.
-      if (event.isTrusted && event.target === document.body) this.#onKey(event);
+      if (!event.isTrusted) return;
+      // VS Code can focus the page and leave the book only marked as its active element. The keys then stop at the frame.
+      if (event.target === document.body || event.target === this.element) this.#onKey(event);
     });
     stage.addEventListener('click', event => {
       if (event.target === stage) this.#onMargin(event.offsetX < stage.clientWidth / 2 ? -1 : 1);
@@ -94,6 +105,8 @@ export class BookFrame {
   focus(): void {
     if (this.#note.isOpen) return;
     this.element.focus();
+    // The line above does nothing when the frame is already the active element of the page.
+    if (document.hasFocus()) this.element.contentWindow?.focus();
     const reference = this.#reference;
     this.#reference = undefined;
     if (reference?.ownerDocument === this.#doc) reference.focus({ preventScroll: true });
@@ -135,12 +148,14 @@ export class BookFrame {
   }
 
   async #show(section: Section, find: (doc: Document) => Anchor, reason: Reason = 'turn'): Promise<boolean> {
+    // A link clicked while a chapter still loads is followed after that.
+    if (this.#busy) await this.#loading?.catch(() => undefined);
     if (this.#busy) return false;
     if (section !== this.#section) {
       this.#busy = true;
       const focused = document.activeElement === this.element;
       try {
-        await this.#load(section);
+        await (this.#loading = this.#load(section));
       } finally {
         this.#busy = false;
       }
@@ -169,6 +184,7 @@ export class BookFrame {
     if (!doc) throw new Error(`the chapter ${section.id} cannot be shown`);
 
     doc.addEventListener('keydown', event => this.#onKey(event));
+    doc.addEventListener('keydown', clickWithEnter);
     forwardKeys(doc, window);
     doc.addEventListener('click', event => this.#onClick(event));
     doc.addEventListener('wheel', event => this.#onWheel(event), { passive: false });
@@ -356,6 +372,8 @@ export class BookFrame {
     };
     if (key === ' ' && !onControl) return move(() => void this.#turn(shiftKey ? -1 : 1));
     if (shiftKey) return;
+    // A formula that is too wide scrolls sideways, and turns no pages until its end.
+    if ((key === 'ArrowLeft' || key === 'ArrowRight') && scrollsSideways(event.target, key === 'ArrowRight' ? 1 : -1)) return;
     if (key === 'PageDown') return move(() => void this.#turn(1));
     if (key === 'PageUp') return move(() => void this.#turn(-1));
     if (this.#paged) {
@@ -377,6 +395,8 @@ export class BookFrame {
   /** One turn of the wheel is one page. A touchpad sends a stream of small steps, which counts as one turn. */
   #onWheel(event: WheelEvent): void {
     if (!this.#paged || event.ctrlKey || event.defaultPrevented || document.querySelector('dialog[open]')) return;
+    const sideways = event.shiftKey ? event.deltaY || event.deltaX : Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : 0;
+    if (sideways && scrollsSideways(event.target, sideways > 0 ? 1 : -1)) return;
     event.preventDefault();
     const delta = Math.abs(event.deltaY) > Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
     const now = performance.now();
@@ -417,9 +437,8 @@ export class BookFrame {
   }
 
   #onClick(event: MouseEvent): void {
-    const link = (event.target as Element | null)?.closest?.('a');
-    const href = link?.getAttribute('href') ?? link?.getAttributeNS('http://www.w3.org/1999/xlink', 'href');
-    if (link && href) return this.#followLink(event, link, href);
+    const found = linkAt(event.target);
+    if (found) return this.#followLink(event, found.link, found.href);
     if (this.#note.isOpen) return this.#note.close();
     const { side = 0, width = 0 } = this.#geometry ?? {};
     if (event.target !== this.#doc?.documentElement) return;

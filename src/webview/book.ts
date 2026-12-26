@@ -2,9 +2,11 @@ import { EPUB, type Section } from '../vendor/foliate-js/epub';
 import { Archive, decodePath } from './archive';
 import { adaptCss } from './bookCss';
 import { bookLanguage, ensureLanguage } from './language';
+import { prepareMath } from './math';
 import { isHiddenNote } from './notes';
 import { protectionName, readEncryption } from './protection';
 import { sanitizeDocument } from './sanitize';
+import { convertTex } from './tex';
 
 export type BookErrorCode = 'notEpub' | 'protected' | 'invalid';
 
@@ -132,7 +134,10 @@ export class Book {
 
   private prepare(markup: string, type: string): string {
     const doc = new DOMParser().parseFromString(markup, type as DOMParserSupportedType);
+    // Some books keep their formulas in scripts, so this comes first.
+    convertTex(doc);
     sanitizeDocument(doc);
+    prepareMath(doc);
     for (const aside of doc.querySelectorAll('aside')) if (isHiddenNote(aside)) aside.setAttribute('data-reader-note', '');
     if (!this.fixedLayout) {
       for (const style of doc.querySelectorAll('style')) style.textContent = adaptCss(style.textContent ?? '');

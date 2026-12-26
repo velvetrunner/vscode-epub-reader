@@ -51,10 +51,22 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
   }
 });
 
-// VS Code focuses the page; the reader wants the book, or the open dialog.
+// VS Code focuses the page; the reader wants the book, or what the person has just opened. After a click on its own
+// buttons VS Code does it a little later, and takes the focus back from the contents or the options.
+let lastFocus: { element: HTMLElement; at: number } | undefined;
+document.addEventListener('focusin', event => {
+  const element = event.target as HTMLElement;
+  if (element.closest('.contents, dialog')) lastFocus = { element, at: performance.now() };
+});
 window.addEventListener('focus', () => {
-  if (panel?.element.open || contents?.element.contains(document.activeElement)) return;
-  frame?.focus();
+  // While the focus is still moving, the browser ignores a request to move it again.
+  setTimeout(() => {
+    const active = document.activeElement;
+    if (active?.closest('.contents, dialog') || !document.hasFocus()) return;
+    const recent = lastFocus && performance.now() - lastFocus.at < 1000 && lastFocus.element.checkVisibility();
+    if (lastFocus && (recent || lastFocus.element.closest('dialog[open]'))) lastFocus.element.focus();
+    else if (!panel?.element.open) frame?.focus();
+  });
 });
 
 async function show(data: Uint8Array, appearance: Appearance): Promise<void> {

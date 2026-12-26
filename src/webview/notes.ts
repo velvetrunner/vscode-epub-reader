@@ -94,5 +94,7 @@ export function isolate(doc: Document, parts: readonly Element[]): void {
   };
   if (doc.body) prune(doc.body);
   for (const element of keep) if (element !== doc.documentElement) (element as HTMLElement).style.setProperty('margin-block', '0', 'important');
+  // The line above a list of notes parts it from the text, which is not here.
+  for (const element of keep) if (!parts.includes(element as Element)) (element as HTMLElement).style.setProperty('border', '0', 'important');
   for (const part of parts) for (const link of part.querySelectorAll('a')) if (isBacklink(link)) link.remove();
 }

@@ -4,6 +4,7 @@ import type { Section } from '../vendor/foliate-js/epub';
 import type { Book, Target } from './book';
 import { BookStyle } from './bookStyle';
 import { forwardKeys } from './keys';
+import { clickWithEnter, linkAt } from './links';
 import { findFragment } from './marks';
 import { isHiddenNote, isolate, noteParts } from './notes';
 import { currentPalette } from './palette';
@@ -19,6 +20,13 @@ export interface NoteRequest {
   readonly sure: boolean;
   /** Where the reference is, relative to the stage. */
   readonly at: DOMRect;
+}
+
+/** What to say of a note. A formula can also hold its TeX source, which nobody sees. */
+function plainText(element: Element): string {
+  const copy = element.cloneNode(true) as Element;
+  for (const hidden of copy.querySelectorAll('annotation, annotation-xml')) hidden.remove();
+  return copy.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 }
 
 /** Shows a note over the page. The note stays in an isolated frame, with the styles of the book. */
@@ -103,7 +111,7 @@ export class NotePopup {
     this.#element.classList.remove('loading');
     frame.focus();
     const language = parts[0].closest('[lang]')?.getAttribute('lang') ?? null;
-    this.events.opened(`${frame.title}. ${parts.map(part => part.textContent?.replace(/\s+/g, ' ').trim()).join(' ')}`, language);
+    this.events.opened(`${frame.title}. ${parts.map(plainText).join(' ')}`, language);
     return true;
   }
 
@@ -157,10 +165,10 @@ export class NotePopup {
     doc.addEventListener('keydown', event => {
       if (event.key === 'Escape') this.close();
     });
+    doc.addEventListener('keydown', clickWithEnter);
     forwardKeys(doc, window);
     doc.addEventListener('click', event => {
-      const link = (event.target as Element | null)?.closest?.('a');
-      const href = link?.getAttribute('href');
+      const href = linkAt(event.target)?.href;
       if (!href) return;
       event.preventDefault();
       if (this.book.epub.isExternal(href)) return this.events.openExternal(href);

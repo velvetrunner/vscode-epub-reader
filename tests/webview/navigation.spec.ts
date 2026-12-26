@@ -21,7 +21,7 @@ const novel = () =>
   customBook({
     items: [
       { path: 'nav.xhtml', properties: 'nav', resource: true, data: xhtml('n', NAV) },
-      { path: 'c1.xhtml', data: xhtml('1', NOTES, '<style>.up { vertical-align: super } .notes p { color: rgb(120, 0, 0) }</style>') },
+      { path: 'c1.xhtml', data: xhtml('1', NOTES, '<style>.up { vertical-align: super } .notes { border-top: 1px solid } .notes p { color: rgb(120, 0, 0) }</style>') },
       { path: 'c2.xhtml', data: xhtml('2', `<h1>Част първа</h1>${text(12)}<h2 id="s1">Пътят</h2>${text(12)}<h2 id="s2">Планината</h2>${text(12)}<h3 id="s3">Върхът</h3>${text(12)}`) },
       { path: 'c3.xhtml', data: xhtml('3', ENDNOTES) },
     ],
@@ -208,4 +208,43 @@ test('dark palette: plain text is as bright as the palette, colored text keeps i
   await expect(book(page).locator('#gray')).not.toHaveCSS('color', 'rgb(214, 211, 205)');
   const [r = 0, g = 0] = (await book(page).locator('#wine').evaluate(e => getComputedStyle(e).color)).match(/\d+/g)!.map(Number);
   expect(r - g).toBeGreaterThan(20);
+});
+
+test('the keys work when VS Code focuses the page and not the book', async ({ page }) => {
+  await open(page);
+  await expect(page.locator('iframe.book')).toBeFocused();
+  await page.evaluate(() => window.focus());
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await progress(page)).chapter).not.toBe('Начало');
+  // And the next time that the page gets the focus, the book has it too.
+  await page.evaluate(() => {
+    window.focus();
+    window.dispatchEvent(new Event('focus'));
+  });
+  expect(await book(page).locator('html').evaluate(() => document.hasFocus())).toBe(true);
+});
+
+test('the note leaves out the line above the list of notes', async ({ page }) => {
+  await open(page);
+  await book(page).locator('#r4').click();
+  await expect(note(page).locator('.notes')).toHaveCSS('border-top-width', '0px');
+});
+
+test('the contents and the options keep the focus when VS Code takes it back after a click', async ({ page }) => {
+  await open(page);
+  // What VS Code does after a click on a button in its title bar.
+  const takeBack = () =>
+    page.evaluate(() => {
+      (document.activeElement as HTMLElement).blur();
+      window.dispatchEvent(new Event('focus'));
+    });
+  await tell(page, { type: 'toggleContents' });
+  await expect(item(page, 'Начало')).toBeFocused();
+  await takeBack();
+  await expect(item(page, 'Начало')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await tell(page, { type: 'showAppearance' });
+  await expect(page.locator('dialog :focus')).toBeAttached();
+  await takeBack();
+  await expect(page.locator('dialog :focus')).toBeAttached();
 });
