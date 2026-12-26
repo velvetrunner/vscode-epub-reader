@@ -1,0 +1,53 @@
+name: Publish
+# Only by hand, and only from main. See docs/develop.md.
+on:
+  workflow_dispatch:
+    inputs:
+      marketplace: { type: boolean, default: true, description: Visual Studio Marketplace }
+      openvsx: { type: boolean, default: true, description: Open VSX }
+permissions:
+  contents: read
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - run: npm run package
+      - uses: actions/upload-artifact@v7
+        with: { name: vsix, path: quiet-epub-reader.vsix, if-no-files-found: error }
+  marketplace:
+    needs: package
+    if: inputs.marketplace
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v7
+        with: { name: vsix }
+      - run: npx vsce publish --oidc --packagePath quiet-epub-reader.vsix
+  openvsx:
+    needs: package
+    if: inputs.openvsx
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v7
+        with: { name: vsix }
+      # The namespace exists after the first release, and the command then fails.
+      - run: npx --yes ovsx@1.5.0 create-namespace velvetrunner || true
+        env: { OVSX_PAT: '${{ secrets.OVSX_PAT }}' }
+      - run: npx --yes ovsx@1.5.0 publish quiet-epub-reader.vsix
+        env: { OVSX_PAT: '${{ secrets.OVSX_PAT }}' }
