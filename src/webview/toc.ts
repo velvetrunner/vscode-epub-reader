@@ -27,7 +27,7 @@ export class ContentsPanel {
     private readonly events: { go(item: TocItem): void; leave(): void; toggled(open: boolean): void },
   ) {
     const { element } = this;
-    element.className = 'contents';
+    element.className = 'side';
     element.hidden = true;
     const heading = document.createElement('h2');
     heading.id = 'contents-title';
@@ -70,11 +70,12 @@ export class ContentsPanel {
     return !this.element.hidden;
   }
 
+  /** `focus` moves the focus into the panel, or back to the book. */
   toggle(open = !this.open, focus = true): void {
     if (open === this.open) return;
     this.element.hidden = !open;
     this.events.toggled(open);
-    if (!open) return this.events.leave();
+    if (!open) return focus ? this.events.leave() : undefined;
     this.#reveal();
     if (focus) (this.#focused?.element ?? this.element.querySelector('button'))?.focus();
   }

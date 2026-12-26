@@ -115,6 +115,7 @@ class Formulas {
   /** Numbers the equations, and fills in the references to them. */
   finish(): void {
     if (!this.#count) return;
+    for (const math of this.doc.querySelectorAll('math[data-reader-tex]:not([display=block])')) keepPunctuation(math);
     let number = 0;
     const labels = new Map<string, string>();
     for (const place of this.doc.querySelectorAll('.tml-eqn')) {
@@ -185,6 +186,21 @@ class Formulas {
     }
     return (rest + source.slice(at)).trim();
   }
+}
+
+/** A formula that takes several lines is as wide as the column, so a full stop after it would stay alone on the next line. */
+function keepPunctuation(math: Element): void {
+  if (math.childElementCount < 2) return;
+  let place: Element = math;
+  while (!place.nextSibling && place.parentElement?.matches(`span, ${MARKED}`)) place = place.parentElement;
+  const next = place.nextSibling;
+  if (next?.nodeType !== Node.TEXT_NODE) return;
+  const [punctuation] = /^[.,;:!?)\]»”’]+/.exec(next.nodeValue ?? '') ?? [];
+  if (!punctuation) return;
+  const text = math.ownerDocument.createElementNS(MATHML, 'mtext');
+  text.textContent = punctuation;
+  math.lastElementChild?.append(text);
+  next.nodeValue = (next.nodeValue ?? '').slice(punctuation.length);
 }
 
 /** A definition ends with its last group: \newcommand{\R}[1]{…}, \def\R#1{…}, \let\a\b. */

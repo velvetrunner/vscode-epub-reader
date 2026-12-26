@@ -35,6 +35,14 @@ export class Marks<T> {
     }
     return found?.value ?? null;
   }
+
+  /** The marks in a chapter, and the last one before it. */
+  around(section: Section): { before: T | null; inside: readonly { value: T; fragment: string }[] } {
+    const current = this.book.epub.sections.indexOf(section);
+    let before: Mark<T> | null = null;
+    for (const mark of this.#marks) if (mark.index < current && mark.index >= (before?.index ?? 0)) before = mark;
+    return { before: before?.value ?? null, inside: this.#marks.filter(mark => mark.index === current) };
+  }
 }
 
 export const findFragment = (doc: Document, fragment: string): Element | null =>

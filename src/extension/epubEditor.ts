@@ -40,11 +40,17 @@ export class EpubEditorProvider implements vscode.CustomReadonlyEditorProvider {
   }
 
   /** Opens a panel in the book that the person is reading. */
-  async show(what: 'showAppearance' | 'toggleContents'): Promise<void> {
+  async show(what: 'showAppearance' | 'toggleContents' | 'showSearch'): Promise<void> {
     const panel = this.#active();
     if (!panel) return;
     panel.reveal();
     await send(panel, { type: what });
+  }
+
+  /** Goes through the results of the search. The focus stays where it is. */
+  async step(which: 'nextResult' | 'previousResult'): Promise<void> {
+    const panel = this.#active();
+    if (panel) await send(panel, { type: which });
   }
 
   async changeSize(steps: 1 | -1): Promise<void> {
@@ -165,6 +171,14 @@ function pageHtml(webview: vscode.Webview, dist: vscode.Uri): string {
     sizeChanged: vscode.l10n.t('Text size {0}%'),
     em: vscode.l10n.t('{0} em'),
     percent: vscode.l10n.t('{0}%'),
+    search: vscode.l10n.t('Search'),
+    searchBook: vscode.l10n.t('Search the whole book'),
+    searching: vscode.l10n.t('Searching…'),
+    results: vscode.l10n.t('Results'),
+    found: vscode.l10n.t('Results: {0}'),
+    foundMost: vscode.l10n.t('The first {0} results'),
+    nothingFound: vscode.l10n.t('Nothing found'),
+    resultOf: vscode.l10n.t('Result {0} of {1}'),
   };
   return `<!DOCTYPE html>
 <html lang="${escapeAttribute(vscode.env.language)}">

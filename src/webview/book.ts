@@ -42,6 +42,7 @@ export class Book {
     /** The same book gets the same key each time, also when its file is moved or renamed. */
     readonly key: string,
     private readonly present: (section: Section) => boolean,
+    private readonly text: (section: Section) => Promise<string | null>,
   ) {
     this.title = localized(epub.metadata.title) || 'EPUB';
     this.language = bookLanguage(epub.metadata.language);
@@ -93,7 +94,7 @@ export class Book {
       if (chapters.has(item.href) && CHAPTER_ALIASES.has(item.mediaType ?? '')) item.mediaType = XHTML;
     }
     if (!epub.sections.some(section => archive.has(section.id))) throw new BookError('invalid', 'no chapters');
-    return new Book(epub, await bookKey(epub, archive), section => archive.has(section.id));
+    return new Book(epub, await bookKey(epub, archive), section => archive.has(section.id), section => archive.text(section.id));
   }
 
   /** The chapters in the reading order, without those that the file lacks. */
@@ -132,13 +133,22 @@ export class Book {
     return section ? { section, fragment: decodePath(fragment) } : null;
   }
 
+  /** A chapter with the same text as the shown one, without its styles and images. */
+  async document(section: Section): Promise<Document | null> {
+    const markup = await this.text(section);
+    if (!markup) return null;
+    const type = this.epub.resources.manifest.find(item => item.href === section.id)?.mediaType;
+    const parse = (as: string) => new DOMParser().parseFromString(markup, as as DOMParserSupportedType);
+    let doc = parse(type && MARKUP.has(type) ? type : XHTML);
+    // The same way out as in epub.js.
+    if (doc.querySelector('parsererror') || !doc.documentElement.namespaceURI) doc = parse('text/html');
+    clean(doc);
+    return doc;
+  }
+
   private prepare(markup: string, type: string): string {
     const doc = new DOMParser().parseFromString(markup, type as DOMParserSupportedType);
-    // Some books keep their formulas in scripts, so this comes first.
-    convertTex(doc);
-    sanitizeDocument(doc);
-    prepareMath(doc);
-    for (const aside of doc.querySelectorAll('aside')) if (isHiddenNote(aside)) aside.setAttribute('data-reader-note', '');
+    clean(doc);
     if (!this.fixedLayout) {
       for (const style of doc.querySelectorAll('style')) style.textContent = adaptCss(style.textContent ?? '');
       for (const element of doc.querySelectorAll('[style]')) element.setAttribute('style', adaptCss(element.getAttribute('style') ?? ''));
@@ -146,6 +156,15 @@ export class Book {
     if (type !== 'image/svg+xml') ensureLanguage(doc, this.language);
     return type === 'text/html' ? `<!DOCTYPE html>${doc.documentElement.outerHTML}` : new XMLSerializer().serializeToString(doc);
   }
+}
+
+/** Everything that changes the text or the elements of a chapter. */
+function clean(doc: Document): void {
+  // Some books keep their formulas in scripts, so this comes first.
+  convertTex(doc);
+  sanitizeDocument(doc);
+  prepareMath(doc);
+  for (const aside of doc.querySelectorAll('aside')) if (isHiddenNote(aside)) aside.setAttribute('data-reader-note', '');
 }
 
 /** Without container.xml the only package document in the archive is still a good guess. */

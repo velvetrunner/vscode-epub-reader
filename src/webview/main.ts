@@ -4,11 +4,14 @@ import { Announcer } from './announcer';
 import { Book, BookError } from './book';
 import { BookFrame, type Location, type Reason } from './frame';
 import { AppearancePanel } from './panel';
+import { BookSearch } from './search';
+import { SearchPanel } from './searchPanel';
 import { ContentsPanel } from './toc';
 
 /** What the page remembers while its tab is hidden. */
 interface State {
   contents?: boolean;
+  search?: string;
 }
 
 declare function acquireVsCodeApi(): { postMessage(message: ToExtension): void; getState(): State | undefined; setState(state: State): void };
@@ -25,6 +28,9 @@ status.textContent = strings.opening;
 
 const announcer = new Announcer();
 let contents: ContentsPanel | undefined;
+let search: SearchPanel | undefined;
+/** Which result a move leads to, to say it together with the place. */
+let result = '';
 let chapter: string | null = null;
 let frame: BookFrame | undefined;
 let panel: AppearancePanel | undefined;
@@ -47,7 +53,15 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
     case 'showAppearance':
       return panel?.toggle();
     case 'toggleContents':
+      if (!contents?.open) search?.close(false);
       return contents?.toggle();
+    case 'showSearch':
+      contents?.toggle(false, false);
+      return search?.show(frame?.selectedText);
+    case 'nextResult':
+      return void search?.step(1);
+    case 'previousResult':
+      return void search?.step(-1);
   }
 });
 
@@ -56,13 +70,13 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 let lastFocus: { element: HTMLElement; at: number } | undefined;
 document.addEventListener('focusin', event => {
   const element = event.target as HTMLElement;
-  if (element.closest('.contents, dialog')) lastFocus = { element, at: performance.now() };
+  if (element.closest('.side, dialog')) lastFocus = { element, at: performance.now() };
 });
 window.addEventListener('focus', () => {
   // While the focus is still moving, the browser ignores a request to move it again.
   setTimeout(() => {
     const active = document.activeElement;
-    if (active?.closest('.contents, dialog') || !document.hasFocus()) return;
+    if (active?.closest('.side, dialog') || !document.hasFocus()) return;
     const recent = lastFocus && performance.now() - lastFocus.at < 1000 && lastFocus.element.checkVisibility();
     if (lastFocus && (recent || lastFocus.element.closest('dialog[open]'))) lastFocus.element.focus();
     else if (!panel?.element.open) frame?.focus();
@@ -79,7 +93,7 @@ async function show(data: Uint8Array, appearance: Appearance): Promise<void> {
     const tree = new ContentsPanel(book.epub.toc ?? [], book.language, strings, {
       go: item => item.href && opened.open(item.href),
       leave: () => opened.focus(),
-      toggled: open => vscode.setState({ contents: open }),
+      toggled: remember,
     });
     const opened = new BookFrame(book, appearance, fonts, stage, strings, {
       openExternal: url => vscode.postMessage({ type: 'openExternal', url }),
@@ -91,12 +105,29 @@ async function show(data: Uint8Array, appearance: Appearance): Promise<void> {
       },
       noteOpened: (text, language) => announcer.say(text, language),
     });
+    const finder = new SearchPanel(new BookSearch(book, opened.contents), book.language, strings, {
+      query: query => opened.mark(query),
+      show: (found, query, position, leave) => {
+        result = position;
+        if (leave) {
+          lastFocus = undefined;
+          opened.focus();
+        }
+        void opened.showResult(found, query).finally(() => (result = ''));
+      },
+      leave: () => opened.focus(),
+      toggled: remember,
+      say: text => announcer.say(text),
+    });
+    contents = tree;
+    search = finder;
     stage.append(opened.element);
-    document.body.append(tree.element, stage, announcer.element);
-    if (vscode.getState()?.contents) tree.toggle(true, false);
+    document.body.append(tree.element, finder.element, stage, announcer.element);
+    const state = vscode.getState();
+    if (state?.contents) tree.toggle(true, false);
+    if (state?.search !== undefined) finder.restore(state.search);
     await opened.restore(await position);
     frame = opened;
-    contents = tree;
     panel = new AppearancePanel(
       appearance,
       strings,
@@ -110,10 +141,15 @@ async function show(data: Uint8Array, appearance: Appearance): Promise<void> {
     status.remove();
     opened.focus();
   } catch (error) {
-    document.querySelectorAll('.stage, .contents').forEach(element => element.remove());
+    contents = search = undefined;
+    document.querySelectorAll('.stage, .side').forEach(element => element.remove());
     status.textContent = describe(error);
     document.body.append(status);
   }
+}
+
+function remember(): void {
+  vscode.setState({ contents: contents?.open, search: search?.query });
 }
 
 /** Every page turn says the new place. Scrolling says only a new chapter. */
@@ -127,7 +163,7 @@ function announce(location: Location, reason: Reason): void {
   }
   const page = location.page && strings.page.replace('{0}', location.page);
   const percent = strings.percent.replace('{0}', String(Math.floor(location.fraction * 100 + 1e-6)));
-  announcer.say([page, chapter, percent].filter(Boolean).join(', '));
+  announcer.say([result, page, chapter, percent].filter(Boolean).join(', '));
 }
 
 function describe(error: unknown): string {

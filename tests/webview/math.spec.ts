@@ -97,7 +97,8 @@ test('TeX becomes MathML only where the book marks it', async ({ page }) => {
   await expect(doc.locator('.tml-eqn')).toHaveText(['(1)', '(2)', '(3)']);
   await expect(doc.locator('p a')).toHaveText(['(1)', '(1)']);
   // \norm comes from another formula.
-  await expect(doc.locator('math[data-reader-tex="\\\\norm{y} \\\\in \\\\R"]')).toHaveText('‖y‖∈ℝ');
+  await expect(doc.locator('math[data-reader-tex="\\\\norm{y} \\\\in \\\\R"]')).toHaveText('‖y‖∈ℝ.');
+  // The full stop after a formula with several parts is inside it, so it does not stay alone on the next line.
   const long = await box(page, '#long math');
   expect(long.width).toBeLessThan(610);
   expect(long.height).toBeGreaterThan(40);

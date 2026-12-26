@@ -4,6 +4,9 @@ import type { Section, TocItem } from '../vendor/foliate-js/epub';
 import { anchorRect, cfiSection, firstVisible, fromCfi, toCfi } from './anchor';
 import type { Book, Target } from './book';
 import { BookStyle } from './bookStyle';
+import { ChapterText } from './bookText';
+import { find, fold, foldQuery, type Folded, type Match } from './fold';
+import { highlight } from './highlight';
 import { forwardKeys } from './keys';
 import { clickWithEnter, linkAt } from './links';
 import { findFragment, flatten, Marks } from './marks';
@@ -13,6 +16,7 @@ import { currentPalette } from './palette';
 import { BookProgress } from './progress';
 import type { Geometry } from './readerCss';
 import { SANDBOX } from './sandbox';
+import { MOST_RESULTS, type Result } from './search';
 
 /** Two columns need at least this many ems each. */
 const NARROWEST_COLUMN = 18;
@@ -35,12 +39,44 @@ function scrollsSideways(target: EventTarget | null, direction: 1 | -1): boolean
   return direction === 1 ? formula.scrollLeft + formula.clientWidth < formula.scrollWidth - 1 : formula.scrollLeft > 1;
 }
 
+/** The text of a shown document, and where the search found something in it. */
+class Matches {
+  readonly #folded: Folded;
+  #query = '';
+  list: Match[] = [];
+
+  constructor(
+    readonly doc: Document,
+    readonly text = new ChapterText(doc),
+  ) {
+    this.#folded = fold(text.text);
+  }
+
+  search(query: string): this {
+    if (query === this.#query) return this;
+    this.#query = query;
+    this.list = [];
+    for (const match of find(this.#folded, query)) if (this.list.push(match) === MOST_RESULTS) break;
+    return this;
+  }
+
+  range(ordinal: number): Range | null {
+    const match = this.list[ordinal];
+    return match ? this.text.range(match.start, match.end) : null;
+  }
+
+  mark(current: number | null): void {
+    const ranges = this.list.flatMap((_, ordinal) => (ordinal === current ? [] : (this.range(ordinal) ?? [])));
+    highlight(this.doc, ranges, current === null ? null : this.range(current));
+  }
+}
+
 /** The isolated frame that shows one chapter of the book, as pages or as a scroll. */
 export class BookFrame {
   readonly element = document.createElement('iframe');
   readonly #progress: BookProgress;
   readonly #pageList: Marks<string>;
-  readonly #contents: Marks<TocItem>;
+  readonly contents: Marks<TocItem>;
   readonly #note: NotePopup;
   /** Where to return when the note is closed. */
   #reference: HTMLElement | undefined;
@@ -53,6 +89,9 @@ export class BookFrame {
   #expected = 0;
   #busy = false;
   #loading: Promise<void> | undefined;
+  /** What the search looks for, as `foldQuery` gives it. */
+  #query = '';
+  #matches: Matches | undefined;
   #style: BookStyle | undefined;
   #lastWheel = 0;
   #lastWheelTurn = 0;
@@ -72,7 +111,7 @@ export class BookFrame {
   ) {
     this.#progress = new BookProgress(book);
     this.#pageList = new Marks(book, flatten(book.epub.pageList).flatMap(({ label, href }) => (label?.trim() ? [[href, label.trim()] as const] : [])));
-    this.#contents = new Marks(book, flatten(book.epub.toc).map(item => [item.href, item] as const));
+    this.contents = new Marks(book, flatten(book.epub.toc).map(item => [item.href, item] as const));
     this.#note = new NotePopup(stage, book, fonts, strings, {
       opened: events.noteOpened,
       closed: () => this.focus(),
@@ -116,6 +155,89 @@ export class BookFrame {
   open(href: string): void {
     const target = this.book.locate(href);
     if (target) this.#goTo(target);
+  }
+
+  /** The text to search for, when the person has selected a word or two. */
+  get selectedText(): string {
+    const text = this.#doc?.getSelection()?.toString().trim() ?? '';
+    return text.length <= 100 && !/[\r\n]/.test(text) ? text : '';
+  }
+
+  /** Marks what the search found. An empty query removes the marks. */
+  mark(query: string): void {
+    this.#query = foldQuery(query);
+    this.#find()?.mark(null);
+    const note = this.#note.document;
+    if (note && !this.#query) highlight(note, [], null);
+  }
+
+  /** Shows one result of the search for `query`, also when its marks were removed. */
+  async showResult({ section, ordinal, note }: Result, query: string): Promise<void> {
+    this.#query = foldQuery(query);
+    if (this.#note.isOpen) this.#note.close();
+    this.#reference = undefined;
+    if (note) return this.#showInNote(section, ordinal, note);
+    const place = () => this.#find()?.range(ordinal) ?? null;
+    const shown = section === this.#section && !this.#busy ? place() : null;
+    if (shown && this.#isVisible(shown)) this.#report('turn');
+    else if (!(await this.#show(section, () => place() ?? 0))) return;
+    else this.#lower();
+    this.#find()?.mark(ordinal);
+  }
+
+  /** The result is in a footnote that shows only over the page, so open it at its reference. */
+  async #showInNote(section: Section, ordinal: number, id: string): Promise<void> {
+    const reference = (doc: Document) =>
+      [...doc.querySelectorAll('a[href]')].find(link => {
+        const target = this.book.resolve(section, link.getAttribute('href') ?? '');
+        return target?.section === section && target.fragment === id;
+      });
+    const start = (doc: Document) => {
+      const range = doc.createRange();
+      range.setStart(reference(doc) ?? doc.body, 0);
+      return range;
+    };
+    const doc = this.#doc;
+    if (section !== this.#section || this.#busy || !doc || !this.#isVisible(start(doc))) {
+      if (!(await this.#show(section, start))) return;
+    } else this.#report('turn');
+    const matches = this.#find();
+    const link = this.#doc && reference(this.#doc);
+    const own = matches?.text.notes.find(part => part.id === id);
+    if (!matches || !own) return;
+    matches.mark(null);
+    const query = this.#query;
+    await this.#openNote({ section, fragment: id }, link ?? null, true);
+    const popup = this.#note.document;
+    if (!popup || query !== this.#query) return;
+    const before = matches.list.filter((match, index) => index < ordinal && match.start >= own.start).length;
+    new Matches(popup).search(query).mark(before);
+  }
+
+  /** The matches in the shown chapter. */
+  #find(): Matches | undefined {
+    const doc = this.#doc;
+    if (!doc?.body) return undefined;
+    if (this.#matches?.doc !== doc) {
+      if (!this.#query) return undefined;
+      this.#matches = new Matches(doc);
+    }
+    return this.#matches?.search(this.#query);
+  }
+
+  #isVisible(range: Range): boolean {
+    const rect = anchorRect(range);
+    if (!rect || !this.#geometry) return false;
+    const { width, height } = this.#geometry;
+    return rect.left >= 0 && rect.right <= width && rect.top >= 0 && rect.bottom <= height;
+  }
+
+  /** Scrolling puts a place at the very top. A result needs some text before it. */
+  #lower(): void {
+    const root = this.#doc?.scrollingElement;
+    if (this.#paged || !root) return;
+    this.#toOffset(root, Math.max(0, root.scrollTop - Math.round(root.clientHeight / 3)));
+    this.#settle('silent');
   }
 
   /** Shows the stored position, or the start of the book. */
@@ -198,6 +320,7 @@ export class BookFrame {
       if (this.#doc === doc) this.#layout();
     });
     this.#applyColors();
+    if (this.#query) this.#find()?.mark(null);
   }
 
   /** Fits the pages into the editor and returns to the same text. */
@@ -340,7 +463,7 @@ export class BookFrame {
     const doc = this.#doc;
     if (!doc || !this.#section) return;
     const start = typeof this.#anchor === 'number' ? this.#visibleStart(doc) : this.#anchor;
-    const entry = start ? this.#contents.at(this.#section, doc, start) : null;
+    const entry = start ? this.contents.at(this.#section, doc, start) : null;
     const location: Location = {
       cfi: start ? toCfi(this.#section, start) : '',
       fraction: this.#progress.fraction(this.#section, this.#within()),
@@ -354,7 +477,10 @@ export class BookFrame {
   // Input
 
   #onKey(event: KeyboardEvent): void {
-    if (event.key === 'Escape') this.#note.close();
+    if (event.key === 'Escape') {
+      if (this.#note.isOpen) this.#note.close();
+      else this.mark('');
+    }
     if (event.defaultPrevented || event.metaKey || event.altKey) return;
     const { key, shiftKey, ctrlKey } = event;
     if (ctrlKey) {
@@ -465,13 +591,20 @@ export class BookFrame {
     const kind = target.fragment ? noteReference(link, element) : null;
     if (!kind) return this.#goTo(target);
 
-    const rect = [...link.getClientRects()].find(({ width, height }) => width && height) ?? link.getBoundingClientRect();
-    const at = new DOMRect(rect.x + this.element.offsetLeft, rect.y + this.element.offsetTop, rect.width, rect.height);
-    const label = link.textContent?.replace(/[[\]()\s]/g, '') || '*';
-    this.#reference = link as HTMLElement;
-    void this.#note.open({ target, label, sure: kind === 'sure', at }, this.appearance).then(shown => {
+    void this.#openNote(target, link, kind === 'sure').then(shown => {
       if (!shown) this.#goTo(target);
     });
+  }
+
+  /** Opens a note beside its reference, or in the middle when nothing in the chapter leads to it. */
+  #openNote(target: Target, link: Element | null, sure: boolean): Promise<boolean> {
+    const rect = link ? ([...link.getClientRects()].find(({ width, height }) => width && height) ?? link.getBoundingClientRect()) : null;
+    const at = rect
+      ? new DOMRect(rect.x + this.element.offsetLeft, rect.y + this.element.offsetTop, rect.width, rect.height)
+      : new DOMRect(this.stage.clientWidth / 2, this.stage.clientHeight / 3, 0, 0);
+    const label = link?.textContent?.replace(/[[\]()\s]/g, '') || '*';
+    this.#reference = (link as HTMLElement | null) ?? undefined;
+    return this.#note.open({ target, label, sure, at }, this.appearance);
   }
 
   #goTo(target: Target): void {
