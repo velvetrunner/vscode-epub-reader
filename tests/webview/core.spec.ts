@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { strToU8 } from 'fflate';
 import { customBook, encryptionXml, xhtml, type Item } from '../fixtures/books';
 import { wideFont } from '../fixtures/wideFont';
-import { fontLoaded, openInPage, pwned } from './page';
+import { chapterShown, fontLoaded, openInPage, pwned } from './page';
 
 const IDPF = 'http://www.idpf.org/2008/embedding';
 const ADOBE = 'http://ns.adobe.com/pdf/enc#RC';
@@ -145,10 +145,10 @@ test('links inside the book lead to the chapter and the place', async ({ page })
   await expect.poll(() => fontLoaded(page)).toBe(true);
   await expect(page.locator('iframe.book')).not.toHaveClass(/loading/);
   await book(page).locator('#go').click();
-  await expect(book(page).locator('h1')).toHaveText('Втора');
+  await chapterShown(page, 'Втора');
   await expect(book(page).locator('#край')).toBeInViewport();
   await book(page).locator('#back').click();
-  await expect(book(page).locator('h1')).toHaveText('Първа');
+  await chapterShown(page, 'Първа');
 });
 
 test('a link clicked while the fonts still load is followed', async ({ page }) => {
@@ -173,22 +173,22 @@ test('the keys change the chapter in the reading order', async ({ page }) => {
     ],
   }));
   const heading = book(page).locator('h1');
-  await expect(heading).toHaveText('Корица');
+  await chapterShown(page, 'Корица');
   await expect(page.locator('iframe.book')).toBeFocused();
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowRight');
-  await expect(heading).toHaveText('Първа');
+  await chapterShown(page, 'Първа');
   await expect(heading).toBeInViewport();
   await page.keyboard.press('PageDown');
   await expect(heading).not.toBeInViewport();
-  await expect(heading).toHaveText('Първа');
+  await chapterShown(page, 'Първа');
   await page.keyboard.press('End');
   await expect(book(page).locator('#end')).toBeInViewport();
   await page.keyboard.press('Space');
-  await expect(heading).toHaveText('Втора');
+  await chapterShown(page, 'Втора');
   await page.keyboard.press('ArrowRight');
-  await expect(heading).toHaveText('Втора');
+  await chapterShown(page, 'Втора');
   await page.keyboard.press('PageUp');
-  await expect(heading).toHaveText('Първа');
+  await chapterShown(page, 'Първа');
   await expect(book(page).locator('#end')).toBeInViewport();
 });

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Appearance } from '../../src/shared/appearance';
 import { contrast, parseColor, type Rgb } from '../../src/webview/color';
 import { customBook, xhtml, type Item } from '../fixtures/books';
-import { fontLoaded, openInPage, progress, sent, tell } from './page';
+import { chapterShown, fontLoaded, openInPage, progress, sent, tell } from './page';
 import { DEFAULT_APPEARANCE } from '../../src/shared/appearance';
 
 const WORDS = 'Железният път към Витоша минава през стари градини, а отгоре се вижда целият град в утринната мъгла.';
@@ -74,12 +74,12 @@ test('pages: text is never cut and never skipped', async ({ page }) => {
     if (i < full / width - 1) await page.keyboard.press('ArrowRight');
   }
   expect(seen.size).toBe(40);
-  await expect(book(page).locator('h1')).toHaveText('Глава 1');
+  await chapterShown(page, 'Глава 1');
   await page.keyboard.press('ArrowRight');
-  await expect(book(page).locator('h1')).toHaveText('Глава 2');
+  await chapterShown(page, 'Глава 2');
   // Back over the edge of the chapter: its last page.
   await page.keyboard.press('ArrowLeft');
-  await expect(book(page).locator('h1')).toHaveText('Глава 1');
+  await chapterShown(page, 'Глава 1');
   await expect.poll(async () => (await pageOf(page)).left).toBe(full - width);
 });
 
@@ -112,10 +112,10 @@ for (const flow of ['pages', 'scroll'] as const) {
   test(`the position is restored: ${flow}`, async ({ page }) => {
     await open(page, novel(), { flow });
     await page.keyboard.press('Control+End');
-    await expect(book(page).locator('h1')).toHaveText('Глава 3');
+    await chapterShown(page, 'Глава 3');
     expect((await progress(page)).fraction).toBeCloseTo(1, 5);
     await page.keyboard.press('PageUp');
-    await expect(book(page).locator('h1')).toHaveText('Глава 2');
+    await chapterShown(page, 'Глава 2');
     for (let i = 0; i < 3; i++) await page.keyboard.press('PageUp');
     await page.waitForTimeout(250);
     const id = await firstParagraph(page);
@@ -124,11 +124,11 @@ for (const flow of ['pages', 'scroll'] as const) {
     expect(fraction).toBeLessThan(0.98);
 
     await open(page, novel(), { flow }, { position: { cfi, fraction } });
-    await expect(book(page).locator('h1')).toHaveText('Глава 2');
+    await chapterShown(page, 'Глава 2');
     expect(await firstParagraph(page)).toBe(id);
     // A CFI from another version of the book: the fraction still leads near the place.
     await open(page, novel(), { flow }, { position: { cfi: 'epubcfi(/6/99!/4/2)', fraction } });
-    await expect(book(page).locator('h1')).toHaveText('Глава 2');
+    await chapterShown(page, 'Глава 2');
   });
 }
 
@@ -171,7 +171,7 @@ test('progress shows the printed page', async ({ page }) => {
   await page.keyboard.press('End');
   expect((await progress(page)).page).toBe('8');
   await page.keyboard.press('ArrowRight');
-  await expect(book(page).locator('h1')).toHaveText('Глава 2');
+  await chapterShown(page, 'Глава 2');
   const last = await progress(page);
   expect(last.fraction).toBe(1);
   await page.keyboard.press('Control+Home');
@@ -308,7 +308,7 @@ test('pages: pictures, page breaks and right-to-left text', async ({ page }) => 
   await page.keyboard.press('End');
   await expect(book(page).locator('#next')).toBeInViewport();
   await page.keyboard.press('ArrowRight');
-  await expect(book(page).locator('h1')).toHaveText('2');
+  await chapterShown(page, '2');
   await page.keyboard.press('ArrowLeft');
   expect((await pageOf(page)).left).toBe(-width);
 });
@@ -323,5 +323,5 @@ test('a fixed layout book is shown as it is', async ({ page }) => {
   await expect(book(page).locator('p')).toHaveCSS('font-size', '20px');
   expect((await sent(page)) as object[]).toContainEqual({ type: 'opened', key: 'x|x', fixedLayout: true });
   await page.keyboard.press('ArrowRight');
-  await expect(book(page).locator('h1')).toHaveText('Глава 2');
+  await chapterShown(page, 'Глава 2');
 });
