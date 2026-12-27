@@ -4,7 +4,7 @@ import path from 'node:path';
 import { _electron, expect, test } from '@playwright/test';
 import { downloadAndUnzipVSCode } from '@vscode/test-electron';
 import { longBook, plainBook } from '../fixtures/books';
-import { bookFrame, checkMemory, checkReader } from './reader';
+import { bookFrame, checkMemory, checkReader, extensionReady } from './reader';
 
 test('desktop: opens a book in a restricted workspace', async () => {
   const executablePath = process.env['VSCODE_EXECUTABLE'] ?? (await downloadAndUnzipVSCode(process.env['VSCODE_VERSION'] ?? 'stable'));
@@ -27,6 +27,7 @@ test('desktop: opens a book in a restricted workspace', async () => {
     const window = await app.firstWindow();
     const trust = window.getByRole('button', { name: /No, I don.t trust/ });
     await trust.click({ timeout: 15_000 }).catch(() => undefined);
+    await extensionReady(window);
     await window.getByRole('treeitem', { name: 'книга.epub' }).dblclick();
     await checkReader(window);
     await expect(window.locator('.statusbar')).toContainText('Restricted Mode');

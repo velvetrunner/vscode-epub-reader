@@ -18,6 +18,21 @@ export async function bookFrame(window: Page, heading = 'Глава първа')
   return found!;
 }
 
+/**
+ * Waits until VS Code knows the extension. On the first start with a new profile the files are listed earlier,
+ * and a book opened then goes to the text editor.
+ */
+export async function extensionReady(window: Page): Promise<void> {
+  const input = window.locator('.quick-input-widget input[type="text"]');
+  await expect(async () => {
+    await window.keyboard.press('F1');
+    await input.fill('>EPUB: Open', { timeout: 1000 });
+    await expect(window.getByRole('option', { name: /EPUB: Open EPUB File/ }).first()).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 40_000 });
+  await window.keyboard.press('Escape');
+  await expect(window.locator('.quick-input-widget')).toBeHidden();
+}
+
 const fontLoaded = (book: Frame) =>
   expect.poll(() => book.evaluate(() => [...document.fonts].some(font => /Reader Serif/.test(font.family) && font.status === 'loaded'))).toBe(true);
 
@@ -65,6 +80,8 @@ export async function checkReader(window: Page): Promise<void> {
   await expect.poll(marked).toBe('Глава');
 }
 
+const SEPIA = 'rgb(246, 236, 217)';
+
 /** VS Code keeps the position and the appearance after the book is closed. */
 export async function checkMemory(window: Page, file: string): Promise<void> {
   const entry = window.getByRole('treeitem', { name: file });
@@ -86,6 +103,7 @@ export async function checkMemory(window: Page, file: string): Promise<void> {
   const panel = window.frameLocator('iframe.webview.ready').frameLocator('iframe[title]').first();
   const dialog = panel.getByRole('dialog', { name: 'Appearance' });
   await dialog.getByRole('radio', { name: 'Sepia' }).click();
+  await expect(first.locator('html')).toHaveCSS('background-color', SEPIA);
   await window.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   const place = await progress.textContent();
@@ -94,7 +112,7 @@ export async function checkMemory(window: Page, file: string): Promise<void> {
   await expect(tab).toBeHidden();
   await entry.dblclick();
   const book = await bookFrame(window, 'Дълга глава');
-  await expect(book.locator('html')).toHaveCSS('background-color', 'rgb(246, 236, 217)');
+  await expect(book.locator('html')).toHaveCSS('background-color', SEPIA);
   await expect(book.locator('h1')).not.toBeInViewport();
   await expect(progress).toHaveText(place!);
 }
