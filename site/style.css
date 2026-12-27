@@ -1,6 +1,6 @@
 @font-face { font-family: Ysabeau; src: url(fonts/ysabeau-latin-wght-normal.woff2) format('woff2'); font-weight: 1 1000; font-display: swap; }
 @font-face { font-family: 'Source Serif 4'; src: url(fonts/source-serif-4-latin-wght-normal.woff2) format('woff2'); font-weight: 200 900; font-display: swap; }
-@font-face { font-family: 'Source Serif 4'; src: url(fonts/source-serif-4-latin-ext-wght-normal.woff2) format('woff2'); font-weight: 200 900; font-display: swap; unicode-range: U+100-17F, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1E00-1EFF; }
+@font-face { font-family: 'Source Serif 4'; src: url(fonts/source-serif-4-latin-ext-wght-normal.woff2) format('woff2'); font-weight: 200 900; font-display: swap; unicode-range: U+100-17F, U+218-21B, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1E00-1EFF; }
 @font-face { font-family: 'Source Serif 4'; src: url(fonts/source-serif-4-cyrillic-wght-normal.woff2) format('woff2'); font-weight: 200 900; font-display: swap; unicode-range: U+400-45F; }
 @font-face { font-family: 'Tiro Devanagari Sanskrit'; src: url(fonts/tiro-devanagari-sanskrit-devanagari-400-normal.woff2) format('woff2'); font-display: swap; unicode-range: U+900-97F, U+1CD0-1CF9, U+200C-200D, U+25CC, U+A8E0-A8FD; }
 /* Only the signs of the one formula on the page. */
