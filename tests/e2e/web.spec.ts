@@ -4,7 +4,7 @@ import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { open } from '@vscode/test-web';
 import { longBook, plainBook } from '../fixtures/books';
-import { checkMemory, checkReader } from './reader';
+import { checkMemory, checkReader, extensionReady } from './reader';
 
 test('web: opens a book from a virtual workspace', async ({ page }) => {
   const root = mkdtempSync(path.join(tmpdir(), 'epub-'));
@@ -20,7 +20,10 @@ test('web: opens a book from a virtual workspace', async ({ page }) => {
   try {
     // The server says that it is open before it listens.
     await expect(() => page.goto('http://localhost:3100')).toPass({ timeout: 30_000 });
-    await page.getByRole('treeitem', { name: 'book.epub' }).dblclick({ timeout: 60_000 });
+    const book = page.getByRole('treeitem', { name: 'book.epub' });
+    await book.waitFor({ timeout: 60_000 });
+    await extensionReady(page);
+    await book.dblclick();
     await checkReader(page);
     await expect(page.locator('.statusbar')).toBeVisible();
     await checkMemory(page, 'long.epub');

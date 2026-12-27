@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { contentSecurityPolicy } from '../shared/csp';
 import { RANGES, readAppearance, type Appearance } from '../shared/appearance';
 import type { Position, Progress, Strings, ToExtension, ToWebview } from '../shared/protocol';
+import { Store } from './store';
 
 const APPEARANCE = 'appearance';
 const positionKey = (book: string) => `position:${book}`;
@@ -10,9 +11,11 @@ export class EpubEditorProvider implements vscode.CustomReadonlyEditorProvider {
   static readonly viewType = 'epubReader.book';
 
   readonly #panels = new Map<vscode.WebviewPanel, Progress | null>();
+  readonly #store: Store;
   readonly #status = vscode.window.createStatusBarItem('epubReader.progress', vscode.StatusBarAlignment.Right, 100);
 
   constructor(private readonly context: vscode.ExtensionContext) {
+    this.#store = new Store(context.globalState);
     this.#status.name = vscode.l10n.t('EPUB reading progress');
     context.subscriptions.push(this.#status);
     // The appearance follows the person to their other computers. Positions stay on this one.
@@ -54,20 +57,19 @@ export class EpubEditorProvider implements vscode.CustomReadonlyEditorProvider {
   }
 
   async changeSize(steps: 1 | -1): Promise<void> {
-    const appearance = readAppearance(this.context.globalState.get(APPEARANCE));
+    const appearance = readAppearance(this.#store.get(APPEARANCE));
     const changed = readAppearance({ ...appearance, size: appearance.size + steps * RANGES.size.step });
-    await this.context.globalState.update(APPEARANCE, changed);
+    await this.#store.set(APPEARANCE, changed);
     for (const panel of this.#panels.keys()) await send(panel, { type: 'appearance', appearance: changed, announce: panel.active });
   }
 
   async #receive(document: vscode.CustomDocument, panel: vscode.WebviewPanel, message: ToExtension): Promise<void> {
-    const { globalState } = this.context;
     switch (message.type) {
       case 'ready':
-        await send(panel, await readBook(document.uri, readAppearance(globalState.get(APPEARANCE))));
+        await send(panel, await readBook(document.uri, readAppearance(this.#store.get(APPEARANCE))));
         break;
       case 'opened':
-        await send(panel, { type: 'position', position: globalState.get<Position>(positionKey(message.key)) ?? null });
+        await send(panel, { type: 'position', position: this.#store.get<Position>(positionKey(message.key)) ?? null });
         if (message.fixedLayout) {
           void vscode.window.showInformationMessage(
             vscode.l10n.t('This book has a fixed layout. Support for such books is limited: each page is shown as the publisher made it, without the reading options.'),
@@ -78,12 +80,12 @@ export class EpubEditorProvider implements vscode.CustomReadonlyEditorProvider {
         const { cfi, fraction } = message.progress;
         this.#panels.set(panel, message.progress);
         this.#showProgress();
-        await globalState.update(positionKey(message.key), { cfi, fraction } satisfies Position);
+        await this.#store.set(positionKey(message.key), { cfi, fraction } satisfies Position);
         break;
       }
       case 'appearance': {
         const appearance = readAppearance(message.appearance);
-        await globalState.update(APPEARANCE, appearance);
+        await this.#store.set(APPEARANCE, appearance);
         for (const other of this.#panels.keys()) if (other !== panel) await send(other, { type: 'appearance', appearance });
         break;
       }
