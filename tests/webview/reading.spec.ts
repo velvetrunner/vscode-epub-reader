@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Appearance } from '../../src/shared/appearance';
 import { contrast, parseColor, type Rgb } from '../../src/webview/color';
 import { customBook, xhtml, type Item } from '../fixtures/books';
-import { openInPage, progress, sent, tell } from './page';
+import { fontLoaded, openInPage, progress, sent, tell } from './page';
 import { DEFAULT_APPEARANCE } from '../../src/shared/appearance';
 
 const WORDS = 'Железният път към Витоша минава през стари градини, а отгоре се вижда целият град в утринната мъгла.';
@@ -85,6 +85,8 @@ test('pages: text is never cut and never skipped', async ({ page }) => {
 
 test('the same text stays in view when the window, the size and the layout change', async ({ page }) => {
   await open(page, novel());
+  // With another font the pages begin elsewhere.
+  await expect.poll(() => fontLoaded(page)).toBe(true);
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
   const cfi = (await progress(page)).cfi;
   const id = (await firstParagraph(page))!;
@@ -131,7 +133,7 @@ for (const flow of ['pages', 'scroll'] as const) {
 }
 
 test('a slow font does not hold back the book, and does not move the place', async ({ page }) => {
-  const loaded = () => book(page).locator('html').evaluate(r => [...r.ownerDocument.fonts].some(f => f.status === 'loaded'));
+  const loaded = () => fontLoaded(page);
   await open(page, novel());
   // On a busy computer this font can be late too, and with another font the chapter has other pages.
   await expect.poll(loaded).toBe(true);

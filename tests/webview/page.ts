@@ -81,6 +81,9 @@ export async function openInPage(page: Page, book: Uint8Array, options: { appear
 }
 
 export const sent = (page: Page) => page.evaluate(() => (window as unknown as { sent: unknown[] }).sent);
+/** Whether a font of the reader has arrived. On a busy computer it can be late, and then the chapter is laid out again. */
+export const fontLoaded = (page: Page) =>
+  page.frameLocator('iframe.book').locator('html').evaluate(root => [...root.ownerDocument.fonts].some(font => font.status === 'loaded'));
 export const pwned = (page: Page) => page.evaluate(() => (window as unknown as { pwned?: string }).pwned);
 
 
