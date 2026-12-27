@@ -131,13 +131,15 @@ for (const flow of ['pages', 'scroll'] as const) {
 }
 
 test('a slow font does not hold back the book, and does not move the place', async ({ page }) => {
+  const loaded = () => book(page).locator('html').evaluate(r => [...r.ownerDocument.fonts].some(f => f.status === 'loaded'));
   await open(page, novel());
+  // On a busy computer this font can be late too, and with another font the chapter has other pages.
+  await expect.poll(loaded).toBe(true);
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
   const position = await progress(page);
   const id = await firstParagraph(page);
   await open(page, novel(), {}, { position, fontDelay: 2500 });
   await expect(page.locator('iframe.book')).not.toHaveClass(/loading/);
-  const loaded = () => book(page).locator('html').evaluate(r => [...r.ownerDocument.fonts].some(f => f.status === 'loaded'));
   expect(await loaded()).toBe(false);
   await expect.poll(loaded).toBe(true);
   await expect.poll(async () => (await progress(page)).fraction).toBe(position.fraction);

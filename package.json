@@ -2,7 +2,7 @@
   "name": "quiet-epub-reader",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "publisher": "velvetrunner",
   "license": "MIT",
   "icon": "assets/icon.png",
