@@ -41,13 +41,11 @@ jobs:
     needs: package
     if: inputs.openvsx
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write
     steps:
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - uses: actions/download-artifact@v7
         with: { name: vsix }
-      # The namespace exists after the first release, and the command then fails.
-      - run: npx --yes ovsx@1.5.0 create-namespace velvetrunner || true
-        env: { OVSX_PAT: '${{ secrets.OVSX_PAT }}' }
-      - run: npx --yes ovsx@1.5.0 publish quiet-epub-reader.vsix
-        env: { OVSX_PAT: '${{ secrets.OVSX_PAT }}' }
+      - run: npx --yes ovsx@1.5.0 publish quiet-epub-reader.vsix --trusted-publishing
