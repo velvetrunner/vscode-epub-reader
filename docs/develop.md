@@ -30,6 +30,6 @@ Three independent layers keep scripts in books from running: a nonce-only `scrip
 The workflow needs this once:
 
 - **Visual Studio Marketplace:** a [Trusted Publishing policy](https://code.visualstudio.com/api/working-with-extensions/publishing-extension#secure-automated-publishing-to-visual-studio-marketplace) for the publisher, with this repository and the workflow `publish.yml`. No token is stored.
-- **Open VSX:** an account that has signed the Publisher Agreement, and its [access token](https://github.com/eclipse/openvsx/wiki/Publishing-Extensions) as the repository secret `OVSX_PAT`.
+- **Open VSX:** a [trusted publisher](https://github.com/eclipse/openvsx/wiki/Trusted-Publishing) for the extension, with this repository and the workflow `publish.yml`, added under [Settings → Trusted Publishers](https://open-vsx.org/user-settings/trusted-publishers). No token is stored.
 
 The package can also be uploaded by hand on the [publisher page](https://marketplace.visualstudio.com/manage) of the Marketplace.
