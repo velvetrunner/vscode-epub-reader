@@ -245,17 +245,29 @@ body {
 }
 
 .side .marker {
+  display: flex;
   flex: none;
+  align-items: center;
+  justify-content: center;
   width: 24px;
-  text-align: center;
+  height: 1lh;
+}
+
+/* The same arrow in both states: to the side when the entry is closed, down when it is open. */
+.side [aria-expanded] > .row > .marker::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
 }
 
 .side [aria-expanded='false'] > .row > .marker::before {
-  content: '›';
+  transform: translateX(-1.5px) rotate(-45deg);
 }
 
 .side [aria-expanded='true'] > .row > .marker::before {
-  content: '⌄';
+  transform: translateY(-1.5px) rotate(45deg);
 }
 
 .search input {

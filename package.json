@@ -2,12 +2,12 @@
   "name": "quiet-epub-reader",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "publisher": "velvetrunner",
   "license": "MIT",
   "icon": "assets/icon.png",
   "galleryBanner": {
-    "color": "#14463f",
+    "color": "#003a5c",
     "theme": "dark"
   },
   "private": true,
