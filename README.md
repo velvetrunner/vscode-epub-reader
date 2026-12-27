@@ -1,8 +1,10 @@
 # Quiet EPUB Reader
 
+<img src="https://raw.githubusercontent.com/velvetrunner/vscode-epub-reader/main/docs/images/logo.png" alt="" width="160">
+
 A distraction-free EPUB reader for VS Code, made for books in Latin script, Bulgarian Cyrillic and Indic scripts, and for books with formulas. It works on the desktop and in VS Code for the Web.
 
-![A book in Bulgarian beside its table of contents](https://raw.githubusercontent.com/velvetrunner/vscode-epub-reader/main/docs/images/contents.png)
+![Alice's Adventures in Wonderland on two pages, with the table of contents on the left](https://raw.githubusercontent.com/velvetrunner/vscode-epub-reader/main/docs/images/reading.png)
 
 Open an `.epub` file from the Explorer, or run *EPUB: Open EPUB File…* from the Command Palette.
 
@@ -18,7 +20,7 @@ Open an `.epub` file from the Explorer, or run *EPUB: Open EPUB File…* from th
 - Uses the fonts of the book, obfuscated ones included, or a small collection of its own.
 - Tells you when a book is protected with DRM. It cannot open such books.
 
-![Search results in Sanskrit, marked in the text](https://raw.githubusercontent.com/velvetrunner/vscode-epub-reader/main/docs/images/search.png)
+![A note open over a poem by Hristo Botev, on a sepia page](https://raw.githubusercontent.com/velvetrunner/vscode-epub-reader/main/docs/images/note.png)
 
 ## Keys
 
@@ -43,13 +45,21 @@ A book with its own fonts keeps them, unless *Replace the typography of the book
 
 ## Search
 
-The search ignores case, soft hyphens, zero-width joiners and Vedic accents. A match never splits a letter from its marks, or an akshara: `क` finds neither `कि` nor `क्ष`, and `и` does not find `й`. Formulas are not searched.
+The search finds whole letters, the way a reader sees them:
+
+- Searching for `и` does not find `й`, which is another letter.
+- In Indic scripts it finds whole syllables. Searching for `क` (*ka*) does not stop at `कि` (*ki*) or `क्ष` (*kṣa*).
+- `राम` also finds `रामः`, because the ending does not change the syllables before it.
+
+Capital and small letters are the same for the search. It also ignores signs that do not change the word: Vedic accents, soft hyphens and invisible joiners. Text inside formulas is not searched.
+
+![Search results in the Bhagavad Gita, marked in the text](https://raw.githubusercontent.com/velvetrunner/vscode-epub-reader/main/docs/images/search.png)
 
 ## Formulas
 
 The browser shows MathML itself, and the [polyfills of the W3C](https://github.com/w3c/mathml-polyfills) add what it lacks. A formula that is too wide gets smaller, or scrolls sideways with `Shift` and the wheel, or with `Tab` and the arrow keys.
 
-![Formulas on a sepia page](https://raw.githubusercontent.com/velvetrunner/vscode-epub-reader/main/docs/images/formulas.png)
+![Two integrals in a text about the Gaussian integral](https://raw.githubusercontent.com/velvetrunner/vscode-epub-reader/main/docs/images/formulas.png)
 
 ## Accessibility
 
