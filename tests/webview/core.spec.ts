@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { strToU8 } from 'fflate';
 import { customBook, encryptionXml, xhtml, type Item } from '../fixtures/books';
 import { wideFont } from '../fixtures/wideFont';
-import { openInPage, pwned } from './page';
+import { fontLoaded, openInPage, pwned } from './page';
 
 const IDPF = 'http://www.idpf.org/2008/embedding';
 const ADOBE = 'http://ns.adobe.com/pdf/enc#RC';
@@ -141,6 +141,9 @@ test('links inside the book lead to the chapter and the place', async ({ page })
       { path: 'text/глава 2.xhtml', data: xhtml('2', '<h1>Втора</h1><div style="height: 5000px"></div><p id="край">Край</p><a id="back" href="../text/c1.xhtml">назад</a>') },
     ],
   }));
+  // Otherwise the link can move under the pointer. The next test clicks while the fonts load.
+  await expect.poll(() => fontLoaded(page)).toBe(true);
+  await expect(page.locator('iframe.book')).not.toHaveClass(/loading/);
   await book(page).locator('#go').click();
   await expect(book(page).locator('h1')).toHaveText('Втора');
   await expect(book(page).locator('#край')).toBeInViewport();
