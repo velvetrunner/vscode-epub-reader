@@ -14,9 +14,9 @@ To try the package: Extensions view → `…` → *Install from VSIX…*, then o
 
 ## Website
 
-The page at <https://velvetrunner.github.io/vscode-epub-reader/> is the folder [site](../site). `npm run site` builds its one script, which includes the search of the extension (`src/webview/fold.ts`), and `npx esbuild --servedir=site` then shows the page. The *Site* workflow publishes each change on `main`. It needs this once: *Settings → Pages → Source: GitHub Actions*.
+The page at <https://quietreader.ivan.place/> is the folder [site](../site). `npm run site` builds its one script, which includes the search of the extension (`src/webview/fold.ts`), and `npx esbuild --servedir=site` then shows the page. The *Site* workflow publishes each change on `main`. It needs this once: *Settings → Pages → Source: GitHub Actions*.
 
-The address is written in `index.html`, `404.html`, `robots.txt` and `sitemap.xml`. The fonts are subsets from [Fontsource](https://fontsource.org), and `stix-two-math-formula.woff2` holds only the signs of the formula on the page.
+The address is written in `index.html`, `robots.txt` and `sitemap.xml`, and the domain is set under *Settings → Pages → Custom domain*. `404.html` expects the page at the root of its domain. The fonts are subsets from [Fontsource](https://fontsource.org), and `stix-two-math-formula.woff2` holds only the signs of the formula on the page.
 
 ## Security
 

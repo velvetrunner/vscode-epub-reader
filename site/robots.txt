@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://velvetrunner.github.io/vscode-epub-reader/sitemap.xml
+Sitemap: https://quietreader.ivan.place/sitemap.xml
