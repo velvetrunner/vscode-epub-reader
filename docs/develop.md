@@ -12,6 +12,12 @@ npm run package       # builds quiet-epub-reader.vsix
 
 To try the package: Extensions view → `…` → *Install from VSIX…*, then open an `.epub` file. The decisions behind the code are in [adr](adr/README.md).
 
+## Website
+
+The page at <https://velvetrunner.github.io/vscode-epub-reader/> is the folder [site](../site). `npm run site` builds its one script, which includes the search of the extension (`src/webview/fold.ts`), and `npx esbuild --servedir=site` then shows the page. The *Site* workflow publishes each change on `main`. It needs this once: *Settings → Pages → Source: GitHub Actions*.
+
+The address is written in `index.html`, `404.html`, `robots.txt` and `sitemap.xml`. The fonts are subsets from [Fontsource](https://fontsource.org), and `stix-two-math-formula.woff2` holds only the signs of the formula on the page.
+
 ## Security
 
 Three independent layers keep scripts in books from running: a nonce-only `script-src`, a sandboxed frame without `allow-scripts`, and a sanitizer.
