@@ -1,84 +1,87 @@
 # Quiet EPUB Reader
 
-<img src="https://raw.githubusercontent.com/velvetrunner/vscode-epub-reader/main/docs/images/logo.png" alt="" width="160">
+<img src="https://raw.githubusercontent.com/velvetrunner/vscode-epub-reader/main/docs/images/logo.png" alt="Quiet EPUB Reader logo" width="160">
 
-A distraction-free EPUB reader for VS Code, made for books in Latin script, Bulgarian Cyrillic and Indic scripts, and for books with formulas. It works on the desktop and in VS Code for the Web.
+A distraction-free EPUB reader for VS Code on desktop and VS Code for the Web, designed for Latin, Bulgarian Cyrillic, and Indic scripts as well as books with mathematical formulas.
+
+> **На български:** Четец за EPUB книги, който не отвлича вниманието. Интерфейсът се показва на български, когато VS Code е на български. Книгите на български се изобразяват с българските форми на буквите, а търсенето различава „и“ от „й“. Отворете `.epub` файл от Explorer или чрез командата **EPUB: Отвори EPUB файл…**.
 
 ![Alice's Adventures in Wonderland on two pages, with the table of contents on the left](https://raw.githubusercontent.com/velvetrunner/vscode-epub-reader/main/docs/images/reading.png)
 
-Open an `.epub` file from the Explorer, or run *EPUB: Open EPUB File…* from the Command Palette.
+## Getting Started
 
-## What it does
+Open any `.epub` file directly from the VS Code Explorer, or run **EPUB: Open EPUB File…** from the Command Palette.
 
-- Shows EPUB 2 and EPUB 3 books as pages, in one or two columns, or as a scroll. The column width is yours to choose.
-- Remembers your place in each book, and shows the printed page and the percent in the status bar.
-- Offers automatic, light, sepia and dark colors. *Automatic* follows the theme of VS Code, high contrast included.
-- Opens footnotes and endnotes over the page, so you do not lose your place.
-- Shows a table of contents that follows your reading.
-- Searches the whole book.
-- Shows MathML, and TeX where a book marks it as a formula, with STIX Two Math.
-- Uses the fonts of the book, obfuscated ones included, or a small collection of its own.
-- Tells you when a book is protected with DRM. It cannot open such books.
+## Features
+
+- **Flexible reading modes:** View EPUB 2 and EPUB 3 books as single or two-page spreads, or as a continuous chapter scroll, with configurable column width.
+- **Reading progress:** Automatically saves your position per book and displays the printed page number and overall progress percentage in the status bar.
+- **Themes:** Supports *Automatic*, *Light*, *Sepia*, and *Dark* modes. *Automatic* tracks the active VS Code theme, including high-contrast themes.
+- **Inline notes:** Opens footnotes and endnotes in a non-disruptive overlay without losing your reading position.
+- **Live table of contents:** Keeps a navigation outline synchronized with your current place in the book.
+- **Full-book search:** Searches across the entire book and highlights matches in context.
+- **Mathematical formulas:** Renders MathML and TeX expressions marked as formulas using STIX Two Math.
+- **Typography support:** Uses embedded book fonts—including obfuscated fonts—or a compact built-in font set.
+- **DRM notice:** Detects DRM-protected books and explains why they cannot be opened.
 
 ![A note open over a poem by Hristo Botev, on a sepia page](https://raw.githubusercontent.com/velvetrunner/vscode-epub-reader/main/docs/images/note.png)
 
-## Keys
+## Keyboard & Mouse Navigation
 
-| Key | Pages | Scrolling |
+Shortcuts below use Windows/Linux modifiers; on macOS, use `Cmd` where `Ctrl` is shown for navigation and search actions.
+
+| Key | Paged Mode | Scroll Mode |
 | --- | --- | --- |
-| `→` `←` | next, previous page | next, previous chapter |
-| `Space`, `Shift+Space`, `Page Down`, `Page Up` | next, previous page | next, previous screen |
-| `Home` `End` | start, end of the chapter | start, end of the chapter |
-| `Ctrl+Home` `Ctrl+End` | start, end of the book | start, end of the book |
-| `Ctrl+Shift+O` | table of contents | table of contents |
-| `Ctrl+F` | search the whole book | search the whole book |
-| `F3` `Shift+F3` | next, previous result | next, previous result |
-| `Esc` | close the note, remove the marks of the search | close the note, remove the marks of the search |
+| `→` / `←` | Next / previous page | Next / previous chapter |
+| `Space` / `Shift+Space` | Next / previous page | Next / previous viewport |
+| `Page Down` / `Page Up` | Next / previous page | Next / previous viewport |
+| `Home` / `End` | Start / end of chapter | Start / end of chapter |
+| `Ctrl+Home` / `Ctrl+End` | Start / end of book | Start / end of book |
+| `Ctrl+Shift+O` | Open table of contents | Open table of contents |
+| `Ctrl+F` | Search the whole book | Search the whole book |
+| `F3` / `Shift+F3` | Next / previous search match | Next / previous search match |
+| `Esc` | Close note or clear search marks | Close note or clear search marks |
 
-The mouse wheel and a click in the side margin also turn the page. On a Mac, use `Cmd` for the table of contents and the search.
+You can also turn pages with the mouse wheel or by clicking in the side margins.
 
 ## Appearance
 
-*EPUB: Appearance…*, or its button in the title bar of the editor, opens the options for colors, layout, text size and fonts. They apply to all books.
+Run **EPUB: Appearance…** or click its button in the editor title bar to adjust colors, layout mode, font size, and fonts. These settings apply globally across books.
 
-A book with its own fonts keeps them, unless *Replace the typography of the book* is on. Colors that are hard to read on the chosen background get a darker or lighter shade.
+Embedded book fonts are preserved unless **Replace the typography of the book** is enabled. Text or accent colors with low contrast against the active background are automatically adjusted for readability.
 
 ## Search
 
-The search finds whole letters, the way a reader sees them:
+Search matches whole letters as perceived by the reader rather than raw code-point substrings:
 
-- Searching for `и` does not find `й`, which is another letter.
-- In Indic scripts it finds whole syllables. Searching for `क` (*ka*) does not stop at `कि` (*ki*) or `क्ष` (*kṣa*).
-- `राम` also finds `रामः`, because the ending does not change the syllables before it.
+- Searching for `и` does not match `й`, as it is a distinct letter.
+- In Indic scripts, search respects whole syllables: searching for `क` (*ka*) does not match inside `कि` (*ki*) or `क्ष` (*kṣa*).
+- Searching for `राम` also matches `रामः`, because the trailing ending does not alter the preceding syllables.
 
-Capital and small letters are the same for the search. It also ignores signs that do not change the word: Vedic accents, soft hyphens and invisible joiners. Text inside formulas is not searched.
+Search is case-insensitive and ignores non-lexical marks such as Vedic accents, soft hyphens (`&shy;`), and invisible joiners. Content inside formulas is excluded from search.
 
 ![Search results in the Bhagavad Gita, marked in the text](https://raw.githubusercontent.com/velvetrunner/vscode-epub-reader/main/docs/images/search.png)
 
 ## Formulas
 
-The browser shows MathML itself, and the [polyfills of the W3C](https://github.com/w3c/mathml-polyfills) add what it lacks. A formula that is too wide gets smaller, or scrolls sideways with `Shift` and the wheel, or with `Tab` and the arrow keys.
+Native browser MathML rendering is complemented by the [W3C MathML polyfills](https://github.com/w3c/mathml-polyfills) where browser support is incomplete, and TeX formulas are rendered with STIX Two Math. Wide formulas scale down or can be scrolled horizontally using `Shift` + mouse wheel, or `Tab` and the arrow keys.
 
 ![Two integrals in a text about the Gaussian integral](https://raw.githubusercontent.com/velvetrunner/vscode-epub-reader/main/docs/images/formulas.png)
 
 ## Accessibility
 
-Everything works from the keyboard. A screen reader hears the printed page, the chapter and the percent after each page turn, a new chapter while scrolling, the text of an opened note, and the number of search results. The language that the book gives to its text is kept, so the voice can change with it.
+All core interactions are accessible via keyboard. Screen readers receive announcements for printed page changes, chapter transitions while scrolling, opened note text, and search match counts. Language tags declared in the book are preserved so speech synthesizers can switch voices when the language changes.
 
-## Privacy and security
+## Privacy and Security
 
-The reader sends nothing anywhere. A book has no network access, and scripts in books never run. Links to the web open in your browser when you click them.
+The extension makes no network requests on its own. Book content cannot access the network, scripts embedded in books are never executed, and external links open in your browser only when clicked.
 
-## Limits
+## Limitations
 
-- Books with a fixed layout open without the reading options.
-- Audio in books, highlights and notes of your own are not supported.
-- Scrolling goes through one chapter at a time.
+- Fixed-layout EPUBs open without reading/layout customization options.
+- Media overlays/audio playback, user highlights, and personal annotations are not supported.
+- Continuous scrolling operates one chapter at a time.
 
-## На български
+## Development & Licensing
 
-Четец за EPUB книги, който не отвлича вниманието. Менютата му са на български, когато и VS Code е на български. Книгите на български се показват с българските форми на буквите, а търсенето различава „и“ от „й“. Отвори `.epub` файл от Explorer или с командата *EPUB: Отвори EPUB файл…*.
-
-## Development
-
-See [docs/develop.md](https://github.com/velvetrunner/vscode-epub-reader/blob/main/docs/develop.md). The licence is MIT. Third-party code and fonts are listed in [THIRD_PARTY_NOTICES.md](https://github.com/velvetrunner/vscode-epub-reader/blob/main/THIRD_PARTY_NOTICES.md).
+See [docs/develop.md](https://github.com/velvetrunner/vscode-epub-reader/blob/main/docs/develop.md) for build and development instructions. Licensed under the MIT License; third-party code and fonts are documented in [THIRD_PARTY_NOTICES.md](https://github.com/velvetrunner/vscode-epub-reader/blob/main/THIRD_PARTY_NOTICES.md).
