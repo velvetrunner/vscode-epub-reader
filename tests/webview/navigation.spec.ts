@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { DEFAULT_APPEARANCE, type Appearance } from '../../src/shared/appearance';
 import { customBook, xhtml } from '../fixtures/books';
-import { openInPage, progress, sent, tell } from './page';
+import { chapterShown, openInPage, progress, sent, tell } from './page';
 
 const text = (n: number) => Array.from({ length: n }, (_, i) => `<p>${i} ${'Железният път към Витоша минава през стари градини. '.repeat(5)}</p>`).join('');
 const NAV = `<nav epub:type="toc"><ol>
@@ -152,31 +152,37 @@ test('notes: ordinary links, links back and links to chapters are followed', asy
   await open(page);
   await book(page).locator('#back').click();
   await expect(popup(page)).toBeHidden();
-  await expect(book(page).locator('h1')).toHaveText('Начало');
+  await chapterShown(page, 'Начало');
   await book(page).locator('#chapter').click();
-  await expect(book(page).locator('h1')).toHaveText('Част първа');
+  await chapterShown(page, 'Част първа');
   await expect(popup(page)).toBeHidden();
   await page.keyboard.press('Control+Home');
   await book(page).locator('#plain').click();
-  await expect(book(page).locator('h1')).toHaveText('Бележки');
+  await chapterShown(page, 'Бележки');
   await expect(popup(page)).toBeHidden();
 });
 
 test('notes: links in a note, and the note in its place', async ({ page }) => {
   await open(page);
   await book(page).locator('#r3').click();
+  // The buttons come when the note is in its place. Before that the click would meet the book.
+  await expect(page.getByRole('button', { name: 'Close' })).toBeVisible();
   await note(page).locator('#web').click();
   expect(await sent(page)).toContainEqual({ type: 'openExternal', url: 'https://example.org/' });
   await note(page).locator('#on').click();
   await expect(popup(page)).toBeHidden();
   await expect(book(page).locator('#s2')).toBeInViewport();
 
+  await chapterShown(page, 'Част първа');
   await page.keyboard.press('Control+Home');
+  await chapterShown(page, 'Начало');
   await book(page).locator('#r3').click();
   await page.getByRole('button', { name: 'Show in the book' }).click();
   await expect(book(page).locator('#e3')).toBeInViewport();
+  await chapterShown(page, 'Бележки');
   // A hidden note has no place in the text.
   await page.keyboard.press('Control+Home');
+  await chapterShown(page, 'Начало');
   await book(page).locator('#r1').click();
   await expect(page.getByRole('button', { name: 'Close' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Show in the book' })).toHaveCount(0);

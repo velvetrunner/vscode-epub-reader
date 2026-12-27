@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { contentSecurityPolicy } from '../../src/shared/csp';
 import { DEFAULT_APPEARANCE, type Appearance } from '../../src/shared/appearance';
 import type { Position, Progress, Strings, ToWebview } from '../../src/shared/protocol';
@@ -84,6 +84,11 @@ export const sent = (page: Page) => page.evaluate(() => (window as unknown as { 
 /** Whether a font of the reader has arrived. On a busy computer it can be late, and then the chapter is laid out again. */
 export const fontLoaded = (page: Page) =>
   page.frameLocator('iframe.book').locator('html').evaluate(root => [...root.ownerDocument.fonts].some(font => font.status === 'loaded'));
+/** Waits until the chapter with this heading is laid out. Its text is there earlier, but until then the reader ignores the keys. */
+export async function chapterShown(page: Page, heading: string): Promise<void> {
+  await expect(page.frameLocator('iframe.book').locator('h1')).toHaveText(heading);
+  await expect(page.locator('iframe.book')).not.toHaveClass(/loading/);
+}
 export const pwned = (page: Page) => page.evaluate(() => (window as unknown as { pwned?: string }).pwned);
 
 
