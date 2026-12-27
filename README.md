@@ -10,6 +10,8 @@ A distraction-free EPUB reader for VS Code on desktop and VS Code for the Web, d
 
 ## Getting Started
 
+Install the extension from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=velvetrunner.quiet-epub-reader), or from [Open VSX](https://open-vsx.org/extension/velvetrunner/quiet-epub-reader) for VSCodium and other editors that use that registry.
+
 Open any `.epub` file directly from the VS Code Explorer, or run **EPUB: Open EPUB File…** from the Command Palette.
 
 ## Features

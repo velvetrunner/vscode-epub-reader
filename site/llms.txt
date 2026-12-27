@@ -3,7 +3,7 @@
 > A free, open-source extension for Visual Studio Code that opens EPUB books in an editor tab. It works in VS Code Desktop and in VS Code for the Web, and is made for Latin, Bulgarian Cyrillic and Indic scripts and for books with MathML or TeX formulas.
 
 - Extension ID: `velvetrunner.quiet-epub-reader`. It needs VS Code 1.120 or later.
-- To install: `code --install-extension velvetrunner.quiet-epub-reader`, or from the Marketplace link below.
+- To install: `code --install-extension velvetrunner.quiet-epub-reader`, or from the Marketplace or Open VSX links below.
 - To open a book: click an `.epub` file in the Explorer, or run "EPUB: Open EPUB File…" from the Command Palette.
 - It reads EPUB 2 and EPUB 3 as single pages, two-page spreads or a scroll of one chapter at a time. Themes: Automatic, Light, Sepia, Dark.
 - It makes no network requests on its own, and scripts in books never run.
@@ -17,6 +17,7 @@
 
 ## Links
 
-- [Marketplace](https://marketplace.visualstudio.com/items?itemName=velvetrunner.quiet-epub-reader): The page to install from.
+- [Marketplace](https://marketplace.visualstudio.com/items?itemName=velvetrunner.quiet-epub-reader): The page to install from in VS Code.
+- [Open VSX](https://open-vsx.org/extension/velvetrunner/quiet-epub-reader): The page to install from in VSCodium and other editors that use this registry.
 - [Source code](https://github.com/velvetrunner/vscode-epub-reader): The repository, under the MIT License.
 - [Issues](https://github.com/velvetrunner/vscode-epub-reader/issues): Where to report a problem.

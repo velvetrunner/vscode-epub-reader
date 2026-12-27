@@ -135,6 +135,7 @@ kbd { display: inline-block; padding: .05rem .6rem; margin-right: .25rem; border
 .limits li + li { margin-top: .6rem; }
 .closing > div > p + .actions { margin-top: 1.75rem; }
 .closing .actions + p { margin-top: 2rem; }
+.closing .actions + p + p { margin-top: 1.25rem; }
 .closing pre { margin-top: .75rem; padding: 1rem 1.25rem; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--line); background: light-dark(#fff, #001b2c); }
 code { font: .9em/1.5 ui-monospace, 'Cascadia Code', Menlo, Consolas, monospace; }
 
