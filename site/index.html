@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Quiet EPUB Reader: read EPUB books in Visual Studio Code</title>
+<meta name="description" content="A free, distraction-free EPUB reader for Visual Studio Code, on the desktop and on the web. Made for Latin, Bulgarian Cyrillic and Indic scripts, and for books with formulas.">
+<link rel="canonical" href="https://velvetrunner.github.io/vscode-epub-reader/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#c3dfec">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#003a5c">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<script src="theme.js"></script>
+<link rel="preload" href="fonts/ysabeau-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="main.js" defer></script>
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="images/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<link rel="describedby" href="llms.txt" type="text/plain">
+<link rel="license" href="https://github.com/velvetrunner/vscode-epub-reader/blob/main/LICENSE">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Quiet EPUB Reader">
+<meta property="og:title" content="Quiet EPUB Reader">
+<meta property="og:description" content="Read EPUB books in Visual Studio Code, without distractions. Free, for the desktop and the web.">
+<meta property="og:url" content="https://velvetrunner.github.io/vscode-epub-reader/">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="https://velvetrunner.github.io/vscode-epub-reader/images/social.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Quiet EPUB Reader: an open book under a lotus and a crescent moon, beside a white lotus on a lake at night">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://velvetrunner.github.io/vscode-epub-reader/#website",
+      "url": "https://velvetrunner.github.io/vscode-epub-reader/",
+      "name": "Quiet EPUB Reader",
+      "inLanguage": "en",
+      "about": { "@id": "https://velvetrunner.github.io/vscode-epub-reader/#software" }
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://velvetrunner.github.io/vscode-epub-reader/#software",
+      "name": "Quiet EPUB Reader",
+      "description": "A distraction-free EPUB reader for Visual Studio Code, made for Latin, Bulgarian Cyrillic and Indic scripts, and for books with MathML or TeX formulas.",
+      "url": "https://velvetrunner.github.io/vscode-epub-reader/",
+      "image": "https://velvetrunner.github.io/vscode-epub-reader/images/social.jpg",
+      "screenshot": "https://velvetrunner.github.io/vscode-epub-reader/images/reading-2400.webp",
+      "applicationCategory": "BrowserApplication",
+      "applicationSubCategory": "EPUB reader",
+      "operatingSystem": "Windows, macOS, Linux, Web",
+      "softwareRequirements": "Visual Studio Code 1.120 or later",
+      "installUrl": "https://marketplace.visualstudio.com/items?itemName=velvetrunner.quiet-epub-reader",
+      "releaseNotes": "https://github.com/velvetrunner/vscode-epub-reader/blob/main/CHANGELOG.md",
+      "license": "https://github.com/velvetrunner/vscode-epub-reader/blob/main/LICENSE",
+      "availableLanguage": ["en", "bg"],
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "author": { "@type": "Person", "name": "velvetrunner", "url": "https://github.com/velvetrunner" },
+      "sameAs": [
+        "https://github.com/velvetrunner/vscode-epub-reader",
+        "https://marketplace.visualstudio.com/items?itemName=velvetrunner.quiet-epub-reader"
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+
+<div class="hero">
+  <svg class="sky" viewBox="0 0 1000 1000" aria-hidden="true">
+    <mask id="phase" maskUnits="userSpaceOnUse" x="400" y="-40" width="200" height="200"><rect x="400" y="-40" width="200" height="200" fill="#fff"/><circle class="shadow" cx="500" cy="60" r="62" fill="#000"/></mask>
+    <circle class="arc" cx="500" cy="500" r="440" pathLength="360"/>
+    <g class="body"><circle cx="500" cy="60" r="62" mask="url(#phase)"/></g>
+  </svg>
+
+  <header class="bar">
+    <a class="brand" href="./"><img src="images/icon-96.png" width="40" height="40" alt="">Quiet EPUB Reader</a>
+    <fieldset id="theme" hidden>
+      <legend class="hidden">Theme</legend>
+      <label><input type="radio" name="theme" value="system"><span>System</span></label>
+      <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+      <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+    </fieldset>
+  </header>
+
+  <div class="opening">
+    <h1>Quiet, please.</h1>
+    <p class="lead">Quiet EPUB Reader opens your books inside Visual&nbsp;Studio&nbsp;Code. You get the page, your place in it, and very little else.</p>
+    <p class="actions">
+      <a class="button" href="https://marketplace.visualstudio.com/items?itemName=velvetrunner.quiet-epub-reader">Install from the Marketplace</a>
+      <a class="button plain" href="https://github.com/velvetrunner/vscode-epub-reader">View the source</a>
+    </p>
+  </div>
+</div>
+
+<main id="main">
+  <div class="stage">
+    <img class="shot by-day" src="images/reading-1200.webp" srcset="images/reading-1200.webp 1200w, images/reading-2400.webp 2400w" sizes="(min-width: 1280px) 1200px, 94vw" width="2400" height="1210" loading="lazy" alt="Alice’s Adventures in Wonderland open in an editor tab on two pages, with the table of contents on the left">
+    <img class="shot by-night" src="images/search-1200.webp" srcset="images/search-1200.webp 1200w, images/search-2400.webp 2400w" sizes="(min-width: 1280px) 1200px, 94vw" width="2400" height="1210" loading="lazy" alt="The Bhagavad Gita open in a dark editor tab on two pages, with search results on the left and marked in the text">
+  </div>
+
+  <section class="intro" aria-labelledby="scripts">
+    <h2 id="scripts">Set for the script it was written in.</h2>
+    <p>Sanskrit, Bulgarian and mathematics each ask something different of a page. This reader was built around them. Each sample below stands on one of the four themes.</p>
+  </section>
+
+  <div class="bands">
+    <section class="band light">
+      <p class="sample" lang="sa-Latn">dharmakṣetre kurukṣetre</p>
+      <div><h3>Latin, with all its marks</h3><p>In the built-in fonts, dots, macrons and accents come from the same typeface as the letters around them. Shown on the Light theme.</p></div>
+    </section>
+    <section class="band sepia">
+      <p class="sample" lang="bg">Жив е той, жив е!</p>
+      <div><h3>Bulgarian Cyrillic</h3><p>Books in Bulgarian get Bulgarian letterforms: <span class="forms" lang="bg">вгдзклт</span> and not <span class="forms" lang="ru">вгдзклт</span>. Shown on the Sepia theme.</p></div>
+    </section>
+    <section class="band dark">
+      <p class="sample deva" lang="sa">धर्मक्षेत्रे कुरुक्षेत्रे</p>
+      <div><h3>Devanagari and other Indic scripts</h3><p>For Devanagari you can choose Tiro Devanagari Sanskrit, which comes with the extension and has the Vedic accents. Other scripts use the fonts of the book or of your system. Shown on the Dark theme.</p></div>
+    </section>
+    <section class="band auto">
+      <p class="sample math"><math display="block" aria-label="The integral of e to the minus x squared, from minus infinity to infinity, equals the square root of pi"><msubsup><mo stretchy="false">∫</mo><mrow><mo>−</mo><mi mathvariant="normal">∞</mi></mrow><mi mathvariant="normal">∞</mi></msubsup><msup><mi>e</mi><mrow><mo>−</mo><msup><mi>x</mi><mn>2</mn></msup></mrow></msup><mspace width=".17em"/><mi>d</mi><mi>x</mi><mo>=</mo><msqrt><mi>π</mi></msqrt></math></p>
+      <div><h3>MathML and TeX</h3><p>Formulas are set in STIX Two Math, as text and not as pictures. The Automatic theme follows VS&nbsp;Code, high contrast included. Here it follows this page.</p></div>
+    </section>
+  </div>
+
+  <section class="search" aria-labelledby="letters">
+    <div class="words">
+      <h2 id="letters">Search that knows its letters.</h2>
+      <p>To a computer, <b lang="bg">й</b> can be an <b lang="bg">и</b> with something on top, and <b lang="sa">कि</b> begins with <b lang="sa">क</b>. To a reader they are different letters. The search goes through the whole book and sides with the reader.</p>
+      <dl>
+        <div><dt><button type="button" disabled data-query="мои" lang="bg">мои</button></dt><dd>finds <span lang="bg">моите</span>, but never <span lang="bg">мой</span>.</dd></div>
+        <div><dt><button type="button" disabled data-query="क" lang="sa">क</button></dt><dd>finds <span lang="sa">क</span>, but not <span lang="sa">कि</span> or <span lang="sa">क्ष</span>.</dd></div>
+        <div><dt><button type="button" disabled data-query="राम" lang="sa">राम</button></dt><dd>also finds <span lang="sa">रामः</span> and <span lang="sa">रामं</span>, but not <span lang="sa">रामेण</span>.</dd></div>
+      </dl>
+    </div>
+    <div class="page">
+      <div id="try" hidden>
+        <label for="query">Try it: this is the search code of the extension</label>
+        <div class="field"><input id="query" type="search" value="राम" lang="sa" autocomplete="off" spellcheck="false"><output id="count" for="query"></output></div>
+      </div>
+      <div id="lines">
+        <p lang="bg">Моите книги са на рафта, а моят стол е мой.</p>
+        <p lang="sa">धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः</p>
+        <p lang="sa">रामः वनं गच्छति । रामं पश्यति । रामेण सह गच्छति ।</p>
+        <p lang="sa">किं करोति ? कर्म करोति ।</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="note" aria-labelledby="notes">
+    <h2 id="notes">Read the footnote. Keep the page.</h2>
+    <p>Footnotes and endnotes open over the text and close with Esc. You never lose the line you were on.</p>
+    <img class="shot" src="images/note-1200.webp" srcset="images/note-1200.webp 1200w, images/note-2400.webp 2400w" sizes="(min-width: 1280px) 1200px, 94vw" width="2400" height="1210" loading="lazy" alt="A note open over a poem by Hristo Botev, on a sepia page">
+  </section>
+
+  <section class="rest" aria-labelledby="more">
+    <h2 id="more">The rest of the reader</h2>
+    <dl>
+      <div><dt>Pages or scroll</dt><dd>One page, two pages, or a chapter as one long column. You set the column width.</dd></div>
+      <div><dt>Your place</dt><dd>Every book opens where you left it. The status bar shows the printed page number and how far along you are.</dd></div>
+      <div><dt>Contents</dt><dd>The table of contents follows you through the book and marks the chapter you are in.</dd></div>
+      <div><dt>Type</dt><dd>Keep the fonts of the book, or replace them with Source Serif, Source Sans or Ysabeau in the size you like.</dd></div>
+      <div><dt>Accessibility</dt><dd>You can do all of your reading from the keyboard. Screen readers hear page changes, notes and search results.</dd></div>
+      <div><dt>Desktop and web</dt><dd>It runs in VS&nbsp;Code on Windows, macOS and Linux, and in VS&nbsp;Code for the Web. The interface is in English and Bulgarian.</dd></div>
+    </dl>
+  </section>
+
+  <section class="keys" aria-labelledby="keyboard">
+    <h2 id="keyboard">Hands on the keys</h2>
+    <div class="scroller" tabindex="0" role="region" aria-labelledby="keyboard">
+      <table>
+        <thead><tr><th scope="col">Key</th><th scope="col">In pages</th><th scope="col">In scroll</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><kbd>→</kbd> <kbd>←</kbd></th><td>Next or previous page</td><td>Next or previous chapter</td></tr>
+          <tr><th scope="row"><kbd>Space</kbd> <kbd>Shift+Space</kbd></th><td>Next or previous page</td><td>One screen down or up</td></tr>
+          <tr><th scope="row"><kbd>Home</kbd> <kbd>End</kbd></th><td colspan="2">Start or end of the chapter</td></tr>
+          <tr><th scope="row"><kbd>Ctrl+Home</kbd> <kbd>Ctrl+End</kbd></th><td colspan="2">Start or end of the book</td></tr>
+          <tr><th scope="row"><kbd>Ctrl+Shift+O</kbd></th><td colspan="2">Table of contents</td></tr>
+          <tr><th scope="row"><kbd>Ctrl+F</kbd></th><td colspan="2">Search the whole book</td></tr>
+          <tr><th scope="row"><kbd>F3</kbd> <kbd>Shift+F3</kbd></th><td colspan="2">Next or previous match</td></tr>
+          <tr><th scope="row"><kbd>Esc</kbd></th><td colspan="2">Close the note or clear the search marks</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>On a Mac, press Cmd in place of Ctrl.</p>
+  </section>
+
+  <section class="private" aria-labelledby="privacy">
+    <h2 id="privacy">Your books can’t phone home.</h2>
+    <div>
+      <p>The extension makes no network requests of its own. Scripts inside a book never run, and the book cannot reach the network. A link opens in your browser only when you click it.</p>
+      <p>This page keeps to the same rule. It has no analytics and sets no cookies. If you choose a theme, your browser remembers it, and nobody else does.</p>
+    </div>
+  </section>
+
+  <section class="limits" aria-labelledby="limits">
+    <h2 id="limits">What it leaves out</h2>
+    <ul>
+      <li>Books locked with DRM do not open. The reader tells you why.</li>
+      <li>There are no highlights, annotations or audio playback.</li>
+      <li>Books with a fixed layout open as they are, without the reading options.</li>
+      <li>Scrolling goes one chapter at a time.</li>
+    </ul>
+  </section>
+
+  <section class="closing" aria-labelledby="start">
+    <h2 id="start">Open a book.</h2>
+    <div>
+      <p>Install the extension, then click any <code>.epub</code> file in the Explorer, or run <b>EPUB: Open EPUB File…</b> from the Command Palette. It is free and open source, under the MIT licence.</p>
+      <p class="actions"><a class="button" href="https://marketplace.visualstudio.com/items?itemName=velvetrunner.quiet-epub-reader">Install from the Marketplace</a></p>
+      <p>Or press Ctrl+P in VS&nbsp;Code and paste this:</p>
+      <pre tabindex="0"><code>ext install velvetrunner.quiet-epub-reader</code></pre>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <ul>
+    <li><a href="https://github.com/velvetrunner/vscode-epub-reader">Source code</a></li>
+    <li><a href="https://github.com/velvetrunner/vscode-epub-reader/blob/main/CHANGELOG.md">Changelog</a></li>
+    <li><a href="https://github.com/velvetrunner/vscode-epub-reader/issues">Report a problem</a></li>
+    <li><a href="https://github.com/velvetrunner/vscode-epub-reader/blob/main/LICENSE">MIT licence</a></li>
+    <li><a href="fonts/OFL.txt">Font licences</a></li>
+    <li><a href="llms.txt">llms.txt</a></li>
+  </ul>
+  <p>Visual Studio Code and VS Code are trademarks of Microsoft. This is an independent project, not made or endorsed by Microsoft.</p>
+</footer>
+</body>
+</html>

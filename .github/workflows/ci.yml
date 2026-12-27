@@ -43,6 +43,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run site
       - run: npm run package
       - uses: actions/upload-artifact@v7
         with: { name: quiet-epub-reader-vsix, path: quiet-epub-reader.vsix }

@@ -191,6 +191,7 @@
     "test": "npm run build && playwright test --project=webview",
     "test:desktop": "npm run build && playwright test --project=desktop",
     "test:web": "npm run build && playwright test --project=web",
+    "site": "esbuild site/main.ts --bundle --minify --target=es2022 --outfile=site/main.js",
     "package": "npm run build -- --production && vsce package --no-dependencies -o quiet-epub-reader.vsix"
   },
   "devDependencies": {
