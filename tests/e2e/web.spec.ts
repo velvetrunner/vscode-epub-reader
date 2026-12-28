@@ -18,6 +18,8 @@ test('web: opens a book from a virtual workspace', async ({ page }) => {
     extensionDevelopmentPath: path.resolve('.'),
     folderPath: root,
   });
+  const messages: string[] = [];
+  page.on('console', message => messages.push(message.text().slice(0, 500)));
   try {
     // The server says that it is open before it listens.
     await expect(() => page.goto('http://localhost:3100')).toPass({ timeout: 30_000 });
@@ -29,6 +31,11 @@ test('web: opens a book from a virtual workspace', async ({ page }) => {
     await expect(page.locator('.statusbar')).toBeVisible();
     await checkMemory(page, 'long.epub');
     await page.screenshot({ path: 'test-results/web.png' });
+  } catch (error) {
+    // The log of the job is easier to reach than its files.
+    console.log(messages.slice(-40).join('\n'));
+    console.log(await page.locator('body').ariaSnapshot());
+    throw error;
   } finally {
     server.dispose();
   }
