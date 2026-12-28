@@ -4,7 +4,7 @@
 
 A distraction-free EPUB reader for VS Code on desktop and VS Code for the Web, designed for Latin, Bulgarian Cyrillic, and Indic scripts as well as books with mathematical formulas.
 
-> **На български:** Четец за EPUB книги, който не отвлича вниманието. Интерфейсът се показва на български, когато VS Code е на български. Книгите на български се изобразяват с българските форми на буквите, а търсенето различава „и“ от „й“. Отворете `.epub` файл от Explorer или чрез командата **EPUB: Отвори EPUB файл…**.
+> **На български:** Четец за EPUB книги, който не отвлича вниманието. Интерфейсът се показва на български, когато VS Code е на български. Книгите на български се изобразяват с българските форми на буквите, а търсенето различава „и“ от „й“. Отворете `.epub` файл от Explorer, с десен бутон и **Отвори с Quiet EPUB четец**, или чрез командата **EPUB: Отвори EPUB файл…**.
 
 ![Alice's Adventures in Wonderland on two pages, with the table of contents on the left](https://raw.githubusercontent.com/velvetrunner/vscode-epub-reader/main/docs/images/reading.png)
 
@@ -12,7 +12,7 @@ A distraction-free EPUB reader for VS Code on desktop and VS Code for the Web, d
 
 Install the extension from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=velvetrunner.quiet-epub-reader), or from [Open VSX](https://open-vsx.org/extension/velvetrunner/quiet-epub-reader) for VSCodium and other editors that use that registry.
 
-Open any `.epub` file directly from the VS Code Explorer, or run **EPUB: Open EPUB File…** from the Command Palette.
+Open any `.epub` file directly from the VS Code Explorer, right-click it and choose **Open with Quiet EPUB Reader**, or run **EPUB: Open EPUB File…** from the Command Palette.
 
 ## Features
 

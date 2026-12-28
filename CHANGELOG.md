@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- *Open with Quiet EPUB Reader* in the context menu of the Explorer
+
 ## 1.0.3
 
 The first release.

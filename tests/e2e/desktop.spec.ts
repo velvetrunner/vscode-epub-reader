@@ -1,10 +1,10 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { _electron, expect, test } from '@playwright/test';
 import { downloadAndUnzipVSCode } from '@vscode/test-electron';
 import { longBook, plainBook } from '../fixtures/books';
-import { bookFrame, checkMemory, checkReader, extensionReady } from './reader';
+import { bookFrame, checkMemory, checkReader, extensionReady, openFromMenu } from './reader';
 
 test('desktop: opens a book in a restricted workspace', async () => {
   const executablePath = process.env['VSCODE_EXECUTABLE'] ?? (await downloadAndUnzipVSCode(process.env['VSCODE_VERSION'] ?? 'stable'));
@@ -12,6 +12,12 @@ test('desktop: opens a book in a restricted workspace', async () => {
   const file = path.join(root, 'книга.epub');
   writeFileSync(file, plainBook());
   writeFileSync(path.join(root, 'дълга.epub'), longBook());
+  writeFileSync(path.join(root, 'ГЛАВНИ.EPUB'), plainBook());
+  writeFileSync(path.join(root, 'notes.txt'), '');
+  mkdirSync(path.join(root, 'unpacked.epub'));
+  // Playwright cannot see the menus of the operating system.
+  mkdirSync(path.join(root, 'user/User'), { recursive: true });
+  writeFileSync(path.join(root, 'user/User/settings.json'), JSON.stringify({ 'window.menuStyle': 'custom' }));
 
   // No --disable-workspace-trust: the folder is unknown, so VS Code opens it in Restricted Mode.
   const app = await _electron.launch({
@@ -28,7 +34,7 @@ test('desktop: opens a book in a restricted workspace', async () => {
     const trust = window.getByRole('button', { name: /No, I don.t trust/ });
     await trust.click({ timeout: 15_000 }).catch(() => undefined);
     await extensionReady(window);
-    await window.getByRole('treeitem', { name: 'книга.epub' }).dblclick();
+    await openFromMenu(window, ['ГЛАВНИ.EPUB', 'книга.epub'], ['notes.txt', 'unpacked.epub']);
     await checkReader(window);
     await expect(window.locator('.statusbar')).toContainText('Restricted Mode');
 
