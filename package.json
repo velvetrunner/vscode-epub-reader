@@ -72,6 +72,10 @@
         "category": "EPUB"
       },
       {
+        "command": "epubReader.openWith",
+        "title": "%command.openWith%"
+      },
+      {
         "command": "epubReader.contents",
         "title": "%command.contents%",
         "category": "EPUB",
@@ -111,6 +115,13 @@
       }
     ],
     "menus": {
+      "explorer/context": [
+        {
+          "command": "epubReader.openWith",
+          "when": "resourceExtname =~ /^\\.epub$/i && !explorerResourceIsFolder",
+          "group": "navigation@19"
+        }
+      ],
       "editor/title": [
         {
           "command": "epubReader.contents",
@@ -129,6 +140,10 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "epubReader.openWith",
+          "when": "false"
+        },
         {
           "command": "epubReader.contents",
           "when": "activeCustomEditorId == epubReader.book"

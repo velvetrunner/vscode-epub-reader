@@ -3,6 +3,7 @@
   "description": "EPUB четец, който не отвлича вниманието, за книги на латиница, българска кирилица и индийски азбуки, и за книги с MathML или TeX.",
   "editor.displayName": "Quiet – EPUB четец",
   "command.openFile": "Отвори EPUB файл…",
+  "command.openWith": "Отвори с Quiet EPUB четец",
   "command.appearance": "Външен вид…",
   "command.contents": "Съдържание",
   "command.largerText": "По-голям текст",

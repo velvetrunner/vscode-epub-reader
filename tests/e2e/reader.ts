@@ -33,6 +33,28 @@ export async function extensionReady(window: Page): Promise<void> {
   await expect(window.locator('.quick-input-widget')).toBeHidden();
 }
 
+const MENU_ITEM = 'Open with Quiet EPUB Reader';
+
+/** The context menu of the Explorer opens the selected books, and offers this only for books. */
+export async function openFromMenu(window: Page, books: string[], others: string[]): Promise<void> {
+  const entry = (name: string) => window.getByRole('treeitem', { name });
+  const item = window.getByRole('menuitem', { name: MENU_ITEM });
+  for (const name of others) {
+    await entry(name).click({ button: 'right' });
+    await expect(window.getByRole('menuitem', { name: /^Copy Path/ })).toBeVisible();
+    await expect(item).toBeHidden();
+    await window.keyboard.press('Escape');
+  }
+  // The last of the others stays selected, and must not open.
+  for (const name of books) await entry(name).click({ modifiers: ['ControlOrMeta'] });
+  await entry(books.at(-1)!).click({ button: 'right' });
+  await expect(item).toBeVisible();
+  await window.screenshot({ path: 'test-results/menu.png' });
+  await item.click();
+  for (const name of books) await expect(window.getByRole('tab', { name })).toBeVisible();
+  for (const name of others) await expect(window.getByRole('tab', { name })).toBeHidden();
+}
+
 const fontLoaded = (book: Frame) =>
   expect.poll(() => book.evaluate(() => [...document.fonts].some(font => /Reader Serif/.test(font.family) && font.status === 'loaded'))).toBe(true);
 
