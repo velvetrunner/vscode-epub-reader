@@ -6,6 +6,7 @@ import type { Book, Target } from './book';
 import { BookStyle } from './bookStyle';
 import { ChapterText } from './bookText';
 import { find, fold, foldQuery, type Folded, type Match } from './fold';
+import { canScroll, type Direction, listenForSwipes, scrollerAt, type Swipe, type Touch, wheelDelta, WheelGesture } from './gestures';
 import { highlight } from './highlight';
 import { forwardKeys } from './keys';
 import { clickWithEnter, linkAt } from './links';
@@ -20,6 +21,13 @@ import { MOST_RESULTS, type Result } from './search';
 
 /** Two columns need at least this many ems each. */
 const NARROWEST_COLUMN = 18;
+/** How far, in pixels, a touchpad or a Magic Mouse has to move to turn a page, and to change the chapter of a scroll. */
+const PAGE_SWIPE = 30;
+const CHAPTER_SWIPE = 120;
+/** At the end of a scrolled chapter the wheel has to rest this long, in milliseconds, before it can lead to the next one. */
+const EDGE_REST = 400;
+/** The part of the page at each side where a tap turns it. */
+const TAP_ZONE = 0.25;
 
 /** A place in the current chapter: a text position, or a part of the chapter from 0 to 1. */
 type Anchor = Range | number;
@@ -30,13 +38,6 @@ export type Reason = 'turn' | 'scroll' | 'silent';
 export interface Location extends Progress {
   /** The entry of the table of contents for this place. */
   readonly entry: TocItem | null;
-}
-
-/** Whether the target is in a wide formula that can still scroll in this direction. */
-function scrollsSideways(target: EventTarget | null, direction: 1 | -1): boolean {
-  const formula = (target as Element | null)?.closest?.('math[data-reader-wide]');
-  if (!formula) return false;
-  return direction === 1 ? formula.scrollLeft + formula.clientWidth < formula.scrollWidth - 1 : formula.scrollLeft > 1;
 }
 
 /** The text of a shown document, and where the search found something in it. */
@@ -93,8 +94,13 @@ export class BookFrame {
   #query = '';
   #matches: Matches | undefined;
   #style: BookStyle | undefined;
-  #lastWheel = 0;
-  #lastWheelTurn = 0;
+  readonly #wheel = new WheelGesture();
+  /** The directions in which nothing could scroll when the gesture of the wheel began. */
+  #wheelEdges: Direction[] = [];
+  /** The gesture has already led to another chapter, and must not scroll it. */
+  #wheelLeft = false;
+  /** The latest touch, and whether some text was selected before it. */
+  #touch = { at: -Infinity, selected: false };
   #scrollTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
@@ -129,6 +135,7 @@ export class BookFrame {
       this.#layout();
     }).observe(stage);
     stage.addEventListener('wheel', event => this.#onWheel(event), { passive: false });
+    listenForSwipes(stage, target => this.#onTouch(target));
     document.addEventListener('keydown', event => {
       // Keys from the book arrive here too, as copies for VS Code.
       if (!event.isTrusted) return;
@@ -293,6 +300,7 @@ export class BookFrame {
   }
 
   async #load(section: Section): Promise<void> {
+    const isMoving = this.#wheel.isMoving;
     const url = await section.load();
     if (!url) throw new Error(`the chapter ${section.id} is missing`);
     this.element.classList.add('loading');
@@ -310,6 +318,7 @@ export class BookFrame {
     forwardKeys(doc, window);
     doc.addEventListener('click', event => this.#onClick(event));
     doc.addEventListener('wheel', event => this.#onWheel(event), { passive: false });
+    listenForSwipes(doc, target => this.#onTouch(target));
     doc.addEventListener('scroll', () => this.#onScroll());
     doc.addEventListener('focusin', event => this.#onFocus(event));
 
@@ -321,6 +330,7 @@ export class BookFrame {
     });
     this.#applyColors();
     if (this.#query) this.#find()?.mark(null);
+    if (isMoving) this.#wheel.hold();
   }
 
   /** Fits the pages into the editor and returns to the same text. */
@@ -368,7 +378,7 @@ export class BookFrame {
   // Movement
 
   /** The next or previous page or screen; at the edge of the chapter, the neighbouring chapter. */
-  async #turn(step: 1 | -1): Promise<void> {
+  async #turn(step: Direction): Promise<void> {
     this.#note.close();
     const root = this.#doc?.scrollingElement;
     if (this.#busy || !root) return;
@@ -384,7 +394,7 @@ export class BookFrame {
     root.scrollBy({ top: step * root.clientHeight * 0.9, behavior: 'instant' });
   }
 
-  async #chapter(step: 1 | -1, toEnd = false): Promise<void> {
+  async #chapter(step: Direction, toEnd = false): Promise<void> {
     const next = this.#section && this.book.neighbour(this.#section, step);
     if (next) await this.#show(next, () => (toEnd ? 1 : 0));
   }
@@ -499,7 +509,8 @@ export class BookFrame {
     if (key === ' ' && !onControl) return move(() => void this.#turn(shiftKey ? -1 : 1));
     if (shiftKey) return;
     // A formula that is too wide scrolls sideways, and turns no pages until its end.
-    if ((key === 'ArrowLeft' || key === 'ArrowRight') && scrollsSideways(event.target, key === 'ArrowRight' ? 1 : -1)) return;
+    const formula = (event.target as Element | null)?.closest?.('math[data-reader-wide]');
+    if (formula && (key === 'ArrowLeft' || key === 'ArrowRight') && canScroll(formula, 'x', key === 'ArrowRight' ? 1 : -1)) return;
     if (key === 'PageDown') return move(() => void this.#turn(1));
     if (key === 'PageUp') return move(() => void this.#turn(-1));
     if (this.#paged) {
@@ -518,19 +529,65 @@ export class BookFrame {
     }
   }
 
-  /** One turn of the wheel is one page. A touchpad sends a stream of small steps, which counts as one turn. */
+  /** One gesture turns one page. In a scroll it can lead to another chapter, sideways or past the end. */
   #onWheel(event: WheelEvent): void {
-    if (!this.#paged || event.ctrlKey || event.defaultPrevented || document.querySelector('dialog[open]')) return;
-    const sideways = event.shiftKey ? event.deltaY || event.deltaX : Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : 0;
-    if (sideways && scrollsSideways(event.target, sideways > 0 ? 1 : -1)) return;
-    event.preventDefault();
-    const delta = Math.abs(event.deltaY) > Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
-    const now = performance.now();
-    const sameGesture = now - this.#lastWheel < 80 && now - this.#lastWheelTurn < 500;
-    this.#lastWheel = now;
-    if (sameGesture || Math.abs(delta) < 4) return;
-    this.#lastWheelTurn = now;
-    void this.#turn(delta > 0 ? 1 : -1);
+    if (event.ctrlKey || event.defaultPrevented || document.querySelector('dialog[open]')) return;
+    const wheel = this.#wheel;
+    wheel.add(event);
+    const { x, y } = wheelDelta(event);
+    const sideways = Math.abs(x) > Math.abs(y);
+    if (sideways && scrollerAt(event.target, 'x', x > 0 ? 1 : -1)) return wheel.spend();
+    // Otherwise the browser would scroll the pages, or go back in its history.
+    if ((this.#paged || sideways) && event.cancelable) event.preventDefault();
+    if (this.#paged) {
+      const swipe = wheel.take(PAGE_SWIPE);
+      if (swipe) this.#onSwipe(swipe);
+      return;
+    }
+    if (wheel.begins) {
+      this.#wheelEdges = wheel.rest >= EDGE_REST ? this.#edges(event.target) : [];
+      this.#wheelLeft = false;
+    } else if (this.#wheelLeft && event.cancelable) event.preventDefault();
+    const swipe = wheel.take(CHAPTER_SWIPE, 2);
+    if (!swipe) return;
+    // A wheel turned sideways is meant for something wide, not for the chapters.
+    if (swipe.axis === 'x' ? wheel.notched || event.shiftKey : !this.#wheelEdges.includes(swipe.direction)) return;
+    this.#wheelLeft = true;
+    this.#onSwipe(swipe);
+  }
+
+  /** The directions in which nothing at the target can scroll up or down. */
+  #edges(target: EventTarget | null): Direction[] {
+    // Around the book there is nothing to scroll.
+    const inside = this.stage.contains(target as Node | null) ? (this.#doc?.scrollingElement ?? null) : target;
+    return ([1, -1] as const).filter(direction => !scrollerAt(inside, 'y', direction));
+  }
+
+  #onTouch(target: Element): Touch {
+    const selected = () => this.#doc?.getSelection()?.toString() ?? '';
+    const before = selected();
+    this.#touch = { at: performance.now(), selected: !!before };
+    const paged = this.#paged;
+    const edges = this.#edges(target);
+    const sides = ([1, -1] as const).filter(direction => !scrollerAt(target, 'x', direction));
+    return {
+      isOurs: () => paged && edges.length === 2 && sides.length === 2 && selected() === before,
+      swiped: swipe => {
+        // The finger was selecting text.
+        if (paged !== this.#paged || selected() !== before) return;
+        if (swipe.axis === 'x' ? sides.includes(swipe.direction) : !paged && edges.includes(swipe.direction)) this.#onSwipe(swipe);
+      },
+    };
+  }
+
+  /** Does the same as the arrow keys, or as Space past the end of a scrolled chapter. */
+  #onSwipe({ axis, direction }: Swipe): void {
+    if (axis === 'y') return void this.#turn(direction);
+    if (!this.#paged) {
+      this.#note.close();
+      return void this.#chapter(direction);
+    }
+    void this.#turn(this.#doc && this.#isRtl(this.#doc) ? (-direction as Direction) : direction);
   }
 
   #onScroll(): void {
@@ -567,17 +624,25 @@ export class BookFrame {
     if (found) return this.#followLink(event, found.link, found.href);
     if (this.#note.isOpen) return this.#note.close();
     const { side = 0, width = 0 } = this.#geometry ?? {};
+    if (performance.now() - this.#touch.at < 1000) {
+      // The margins are too narrow for a finger, so a tap on the text near them counts too.
+      if (this.#touch.selected || (event.target as Element | null)?.closest?.('button, summary, audio, video, input, select, textarea, label')) return;
+      const zone = Math.max(side, width * TAP_ZONE);
+      if (event.clientX < zone) this.#onMargin(-1);
+      else if (event.clientX > width - zone) this.#onMargin(1);
+      return;
+    }
     if (event.target !== this.#doc?.documentElement) return;
     if (event.clientX < side) this.#onMargin(-1);
     else if (event.clientX > width - side) this.#onMargin(1);
   }
 
   /** A click in the left or right margin turns the page. */
-  #onMargin(side: 1 | -1): void {
+  #onMargin(side: Direction): void {
     const doc = this.#doc;
     if (this.#note.isOpen) return this.#note.close();
     if (!this.#paged || !doc || doc.getSelection()?.type === 'Range') return;
-    void this.#turn(this.#isRtl(doc) ? (-side as 1 | -1) : side);
+    void this.#turn(this.#isRtl(doc) ? (-side as Direction) : side);
   }
 
   /** The frame never navigates by itself: a link opens outside, shows a note over the page, or shows another place. */

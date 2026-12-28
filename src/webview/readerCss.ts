@@ -23,7 +23,7 @@ const MATH_CSS = `math, math * { font-family: "Reader Math", math !important; }
 math mtext, math mtext *, math ms { font-family: var(--reader-math-text) !important; }
 math { line-height: normal; text-indent: 0; letter-spacing: normal; word-spacing: normal; overflow-wrap: normal; break-inside: avoid; }
 math [href] { color: var(--reader-link); cursor: pointer; }
-math[data-reader-wide] { display: block math !important; max-width: 100% !important; overflow: auto hidden !important; }`;
+math[data-reader-wide] { display: block math !important; max-width: 100% !important; overflow: auto hidden !important; touch-action: manipulation; }`;
 
 /** Rules that come before the publisher's, so any rule of the book wins over them. */
 export function defaultCss(faces: string): string {
@@ -85,7 +85,7 @@ function pagesCss({ columnWidth, gap, side, edge, height }: Geometry): string {
   box-sizing: border-box !important; position: static !important; margin: 0 !important; border: 0 !important;
   width: auto !important; min-width: 0 !important; max-width: none !important;
   height: ${height}px !important; min-height: 0 !important; max-height: none !important;
-  padding: ${edge}px ${side}px !important; overflow: hidden !important;
+  padding: ${edge}px ${side}px !important; overflow: hidden !important; touch-action: pinch-zoom !important;
   column-width: ${columnWidth}px !important; column-count: auto !important; column-gap: ${gap}px !important; column-fill: auto !important; column-rule: none !important;
   overflow-wrap: break-word;
 }
@@ -99,7 +99,7 @@ table { max-width: 100%; }`;
 }
 
 function scrollCss({ columnWidth, side, edge }: Geometry): string {
-  return `html { margin: 0 !important; padding: 0 !important; height: auto !important; max-width: none !important; width: auto !important; overflow: auto !important; }
+  return `html { margin: 0 !important; padding: 0 !important; height: auto !important; max-width: none !important; width: auto !important; overflow: auto !important; touch-action: manipulation !important; }
 body {
   box-sizing: content-box !important; margin: 0 auto !important; padding: ${edge}px ${side}px !important;
   width: auto !important; max-width: ${columnWidth}px !important; height: auto !important; overflow-wrap: break-word; columns: auto !important;

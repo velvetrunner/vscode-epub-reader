@@ -18,6 +18,7 @@ body {
   min-width: 0;
   height: 100%;
   overflow: hidden;
+  touch-action: manipulation;
 }
 
 .announcer {
@@ -381,4 +382,28 @@ body {
 
 .note button {
   font: var(--vscode-font-size, 13px) / 1.5 var(--vscode-font-family, sans-serif);
+}
+
+/* Rows and buttons that a finger can hit. */
+@media (pointer: coarse) {
+  .side .row {
+    padding-block: 8px;
+  }
+
+  .side .marker {
+    width: 32px;
+  }
+
+  .search [role='option'] {
+    padding-block: 10px;
+  }
+
+  .search input,
+  .close,
+  .note button,
+  .appearance .slider input,
+  .appearance .options label,
+  .appearance .switch label {
+    min-height: 40px;
+  }
 }
