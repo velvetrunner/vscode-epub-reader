@@ -50,7 +50,11 @@ export async function openFromMenu(window: Page, books: string[], others: string
   await entry(books.at(-1)!).click({ button: 'right' });
   await expect(item).toBeVisible();
   await window.screenshot({ path: 'test-results/menu.png' });
-  await item.click();
+  // A menu ignores the mouse button for a moment after it appears.
+  await expect(async () => {
+    if (await item.isVisible()) await item.click({ timeout: 1000 });
+    await expect(item).toBeHidden({ timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
   for (const name of books) await expect(window.getByRole('tab', { name })).toBeVisible();
   for (const name of others) await expect(window.getByRole('tab', { name })).toBeHidden();
 }
