@@ -28,7 +28,7 @@ Open any `.epub` file directly from the VS Code Explorer, right-click it and cho
 
 ![A note open over a poem by Hristo Botev, on a sepia page](https://raw.githubusercontent.com/velvetrunner/vscode-epub-reader/main/docs/images/note.png)
 
-## Keyboard & Mouse Navigation
+## Keyboard, Mouse & Touch Navigation
 
 Shortcuts below use Windows/Linux modifiers; on macOS, use `Cmd` where `Ctrl` is shown for navigation and search actions.
 
@@ -44,7 +44,16 @@ Shortcuts below use Windows/Linux modifiers; on macOS, use `Cmd` where `Ctrl` is
 | `F3` / `Shift+F3` | Next / previous search match | Next / previous search match |
 | `Esc` | Close note or clear search marks | Close note or clear search marks |
 
-You can also turn pages with the mouse wheel or by clicking in the side margins.
+With a mouse, a touchpad or a finger:
+
+| Gesture | Paged Mode | Scroll Mode |
+| --- | --- | --- |
+| Swipe left / right (Magic Mouse, touchpad, touch screen) | Next / previous page | Next / previous chapter |
+| Mouse wheel, or a swipe up / down on a Magic Mouse or touchpad | Next / previous page | Scroll; once more at the end or start of a chapter: next / previous chapter |
+| Swipe up / down on a touch screen | — | Scroll; once more at the end or start of a chapter: next / previous chapter |
+| Click in a side margin, or tap near a side of the page | Next / previous page | — |
+
+In books that are read from right to left, the sideways directions in paged mode are reversed.
 
 ## Appearance
 
