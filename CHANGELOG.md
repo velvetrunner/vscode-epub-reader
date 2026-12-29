@@ -6,6 +6,7 @@
 - AAC (`.m4a`) and Opus recordings play also in VS Code for the desktop, which has no decoders for them
 - The sound goes on when you turn to another page or chapter, with controls at the bottom of the page
 - *EPUB: Play or Pause the Recording* in the Command Palette
+- Letters joined to य, as in गुरुभ्यो and ज्योतिः, are correct in books with ITF Devanagari and similar older fonts
 
 ## 1.1.0
 
