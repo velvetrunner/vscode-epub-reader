@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
 
 - *Open with Quiet EPUB Reader* in the context menu of the Explorer
 - Swipes on a touchpad or a Magic Mouse turn exactly one page, however gentle or strong they are
