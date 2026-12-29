@@ -2,6 +2,7 @@ import TEX_CSS from 'temml/dist/Temml-STIX2.css';
 import type { Appearance } from '../shared/appearance';
 import type { Book } from './book';
 import { isDark } from './color';
+import { repairConjuncts } from './conjuncts';
 import { fontFaces } from './fonts';
 import { highlightCss } from './highlight';
 import { markLineArt } from './images';
@@ -22,6 +23,7 @@ export class BookStyle {
   readonly #math: MathLayout;
   /** Grows when fonts arrive, because the size of the formulas depends on them. */
   #fontsLoaded = 0;
+  #repairedFor = '';
 
   constructor(
     private readonly book: Book,
@@ -67,6 +69,11 @@ export class BookStyle {
     for (const [name, value] of Object.entries(variables(appearance, palette, page))) this.#root.style.setProperty(name, value);
     const css = `${this.book.fixedLayout ? fixedCss : forcedCss(appearance, palette, page, !this.book.hasFonts)}\n${highlightCss(palette)}`;
     if (this.#forced.textContent !== css) this.#forced.textContent = css;
+    const fonts = [appearance.font, appearance.devanagari, appearance.override, this.#fontsLoaded].join();
+    if (this.#repairedFor !== fonts) {
+      this.#repairedFor = fonts;
+      repairConjuncts(this.doc);
+    }
     const key = [appearance.size, appearance.font, page.columnWidth, this.#fontsLoaded].join();
     if (this.#math.layout(key, page.columnWidth)) this.#fixColors(palette);
   }

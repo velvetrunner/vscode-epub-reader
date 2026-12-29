@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Letters joined to य, as in गुरुभ्यो and ज्योतिः, are correct in books with ITF Devanagari and similar older fonts
+
 ## 1.1.0
 
 - *Open with Quiet EPUB Reader* in the context menu of the Explorer

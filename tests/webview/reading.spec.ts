@@ -215,6 +215,23 @@ test('fonts: a book with fonts keeps them until the person replaces them', async
   await expect(p).toHaveCSS('line-height', '32px');
 });
 
+test('fonts: an old Devanagari font joins its letters before य', async ({ page }) => {
+  const { oldDevanagariFont } = await import('../fixtures/oldDevanagariFont');
+  const head = '<style>@font-face { font-family: Old; src: url("o.ttf") } p { font-family: Old } #own { font-feature-settings: "kern" 0 } #other { font-family: serif }</style>';
+  const body = '<p><span id="joined">भ्य</span></p><p><span id="whole">भय</span></p><p><span id="ra">ब्र</span></p><p id="own">भ्य<span id="other">ক্য</span></p>';
+  await open(page, customBook({ items: [chapter(1, 1, body, head), { path: 'o.ttf', type: 'font/ttf', data: oldDevanagariFont, resource: true }] }), { size: 100 });
+  const ems = (id: string) => book(page).locator(id).evaluate(e => e.getBoundingClientRect().width / parseFloat(getComputedStyle(e).fontSize));
+  await expect.poll(() => ems('#joined')).toBeCloseTo(1.5, 1);
+  expect(await ems('#whole')).toBeCloseTo(2, 1);
+  expect(await ems('#ra')).toBeCloseTo(1.1, 1);
+  await expect(book(page).locator('#own')).toHaveCSS('font-feature-settings', '"blwf" 0, "kern" 0, "vatu" 0');
+  // Another font inside the paragraph keeps its features.
+  await expect(book(page).locator('#other')).toHaveCSS('font-feature-settings', '"kern" 0');
+  await tell(page, { type: 'appearance', appearance: { ...DEFAULT_APPEARANCE, override: true, devanagari: 'tiro' } });
+  await expect(book(page).locator('#joined')).toHaveCSS('font-feature-settings', 'normal');
+  await expect(book(page).locator('#own')).toHaveCSS('font-feature-settings', '"kern" 0');
+});
+
 const COLORS = '<style>#gray { color: #999 } #navy { color: navy } #box { background: #eee; color: #333 } #pale { color: rgb(200 220 255) }</style>';
 const COLORED = '<p id="gray">сиво</p><p id="navy">синьо</p><p id="pale">бледо</p><div id="box"><p id="in">кутия</p></div><p><a id="a" href="c2.xhtml">връзка</a></p>';
 const THEMES = {
