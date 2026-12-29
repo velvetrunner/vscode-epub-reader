@@ -3,6 +3,7 @@ import type { Position, Strings, ToExtension, ToWebview } from '../shared/protoc
 import { Announcer } from './announcer';
 import { Book, BookError } from './book';
 import { BookFrame, type Location, type Reason } from './frame';
+import { Players, type OpenRecording } from './media/players';
 import { AppearancePanel } from './panel';
 import { BookSearch } from './search';
 import { SearchPanel } from './searchPanel';
@@ -12,6 +13,7 @@ import { ContentsPanel } from './toc';
 interface State {
   contents?: boolean;
   search?: string;
+  recording?: OpenRecording | undefined;
 }
 
 declare function acquireVsCodeApi(): { postMessage(message: ToExtension): void; getState(): State | undefined; setState(state: State): void };
@@ -34,6 +36,10 @@ let result = '';
 let chapter: string | null = null;
 let frame: BookFrame | undefined;
 let panel: AppearancePanel | undefined;
+let players: Players | undefined;
+let recording: OpenRecording | undefined;
+/** Files from the web that the extension still reads. */
+const awaited = new Map<string, ((data: Uint8Array<ArrayBuffer> | null) => void)[]>();
 let receivePosition: (position: Position | null) => void = () => undefined;
 
 window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
@@ -50,6 +56,11 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
       panel?.update(message.appearance);
       if (message.announce) announcer.say(strings.sizeChanged.replace('{0}', String(message.appearance.size)));
       return void frame?.setAppearance(message.appearance);
+    case 'media':
+      awaited.get(message.url)?.forEach(resolve => resolve(message.data && new Uint8Array(message.data)));
+      return void awaited.delete(message.url);
+    case 'playPause':
+      return players?.toggle();
     case 'showAppearance':
       return panel?.toggle();
     case 'toggleContents':
@@ -70,13 +81,13 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
 let lastFocus: { element: HTMLElement; at: number } | undefined;
 document.addEventListener('focusin', event => {
   const element = event.target as HTMLElement;
-  if (element.closest('.side, dialog')) lastFocus = { element, at: performance.now() };
+  if (element.closest('.side, .player, dialog')) lastFocus = { element, at: performance.now() };
 });
 window.addEventListener('focus', () => {
   // While the focus is still moving, the browser ignores a request to move it again.
   setTimeout(() => {
     const active = document.activeElement;
-    if (active?.closest('.side, dialog') || !document.hasFocus()) return;
+    if (active?.closest('.side, .player, dialog') || !document.hasFocus()) return;
     const recent = lastFocus && performance.now() - lastFocus.at < 1000 && lastFocus.element.checkVisibility();
     if (lastFocus && (recent || lastFocus.element.closest('dialog[open]'))) lastFocus.element.focus();
     else if (!panel?.element.open) frame?.focus();
@@ -95,8 +106,23 @@ async function show(data: Uint8Array, appearance: Appearance): Promise<void> {
       leave: () => opened.focus(),
       toggled: remember,
     });
-    const opened = new BookFrame(book, appearance, fonts, stage, strings, {
-      openExternal: url => vscode.postMessage({ type: 'openExternal', url }),
+    const openExternal = (url: string) => vscode.postMessage({ type: 'openExternal', url });
+    const media = new Players(book, strings, {
+      fetch: url =>
+        new Promise(resolve => {
+          awaited.set(url, [...(awaited.get(url) ?? []), resolve]);
+          vscode.postMessage({ type: 'fetchMedia', url });
+        }),
+      openExternal,
+      show: (section, find) => void opened.showElement(section, find),
+      closed: () => opened.focus(),
+      save: latest => {
+        recording = latest;
+        remember();
+      },
+    });
+    const opened: BookFrame = new BookFrame(book, appearance, fonts, stage, strings, media, {
+      openExternal,
       moved: (location, reason) => {
         const { entry, ...progress } = location;
         vscode.postMessage({ type: 'progress', key: book.key, progress });
@@ -121,13 +147,16 @@ async function show(data: Uint8Array, appearance: Appearance): Promise<void> {
     });
     contents = tree;
     search = finder;
-    stage.append(opened.element);
+    stage.append(opened.element, media.element);
     document.body.append(tree.element, finder.element, stage, announcer.element);
     const state = vscode.getState();
+    recording = state?.recording;
     if (state?.contents) tree.toggle(true, false);
     if (state?.search !== undefined) finder.restore(state.search);
     await opened.restore(await position);
     frame = opened;
+    players = media;
+    if (state?.recording) void media.restore(state.recording);
     panel = new AppearancePanel(
       appearance,
       strings,
@@ -141,7 +170,7 @@ async function show(data: Uint8Array, appearance: Appearance): Promise<void> {
     status.remove();
     opened.focus();
   } catch (error) {
-    contents = search = undefined;
+    contents = search = players = undefined;
     document.querySelectorAll('.stage, .side').forEach(element => element.remove());
     status.textContent = describe(error);
     document.body.append(status);
@@ -149,7 +178,7 @@ async function show(data: Uint8Array, appearance: Appearance): Promise<void> {
 }
 
 function remember(): void {
-  vscode.setState({ contents: contents?.open, search: search?.query });
+  vscode.setState({ contents: contents?.open, search: search?.query, recording });
 }
 
 /** Every page turn says the new place. Scrolling says only a new chapter. */

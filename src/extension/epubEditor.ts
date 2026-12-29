@@ -58,8 +58,8 @@ export class EpubEditorProvider implements vscode.CustomReadonlyEditorProvider {
     await send(panel, { type: what });
   }
 
-  /** Goes through the results of the search. The focus stays where it is. */
-  async step(which: 'nextResult' | 'previousResult'): Promise<void> {
+  /** Goes through the results of the search, or plays the recording. The focus stays where it is. */
+  async step(which: 'nextResult' | 'previousResult' | 'playPause'): Promise<void> {
     const panel = this.#active();
     if (panel) await send(panel, { type: which });
   }
@@ -97,6 +97,9 @@ export class EpubEditorProvider implements vscode.CustomReadonlyEditorProvider {
         for (const other of this.#panels.keys()) if (other !== panel) await send(other, { type: 'appearance', appearance });
         break;
       }
+      case 'fetchMedia':
+        await send(panel, { type: 'media', url: message.url, data: await fetchMedia(message.url) });
+        break;
       case 'openExternal':
         await openExternal(message.url);
         break;
@@ -143,6 +146,38 @@ async function readBook(uri: vscode.Uri, appearance: Appearance): Promise<ToWebv
     return { type: 'open', data: new Uint8Array(await vscode.workspace.fs.readFile(uri)), appearance };
   } catch (error) {
     return { type: 'unreadable', reason: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/** The largest recording that the reader takes from the web, in bytes. */
+const LARGEST = 300 * 2 ** 20;
+
+/** Reads a recording that the person wants to hear. Many servers do not allow a page to read their files. */
+async function fetchMedia(url: string): Promise<Uint8Array | null> {
+  if (!URL.canParse(url) || !['http:', 'https:'].includes(new URL(url).protocol)) return null;
+  try {
+    const response = await fetch(url, { credentials: 'omit' });
+    if (!response.ok || !response.body || Number(response.headers.get('content-length')) > LARGEST) return null;
+    const parts: Uint8Array[] = [];
+    let size = 0;
+    const reader = response.body.getReader();
+    for (let part = await reader.read(); !part.done; part = await reader.read()) {
+      size += part.value.length;
+      if (size > LARGEST) {
+        await reader.cancel();
+        return null;
+      }
+      parts.push(part.value);
+    }
+    const data = new Uint8Array(size);
+    let at = 0;
+    for (const part of parts) {
+      data.set(part, at);
+      at += part.length;
+    }
+    return data;
+  } catch {
+    return null;
   }
 }
 
@@ -199,6 +234,15 @@ function pageHtml(webview: vscode.Webview, dist: vscode.Uri): string {
     foundMost: vscode.l10n.t('The first {0} results'),
     nothingFound: vscode.l10n.t('Nothing found'),
     resultOf: vscode.l10n.t('Result {0} of {1}'),
+    recording: vscode.l10n.t('Recording'),
+    play: vscode.l10n.t('Play'),
+    pause: vscode.l10n.t('Pause'),
+    place: vscode.l10n.t('Position in the recording'),
+    placeOf: vscode.l10n.t('{0} of {1}'),
+    speed: vscode.l10n.t('Speed {0}'),
+    playFrom: vscode.l10n.t('Play from {0}'),
+    unplayable: vscode.l10n.t('This recording cannot be played.'),
+    openInBrowser: vscode.l10n.t('Open in the browser'),
   };
   return `<!DOCTYPE html>
 <html lang="${escapeAttribute(vscode.env.language)}">
@@ -208,7 +252,7 @@ function pageHtml(webview: vscode.Webview, dist: vscode.Uri): string {
 <meta name="viewport" content="width=device-width">
 <link rel="stylesheet" href="${asset('webview/main.css')}">
 </head>
-<body data-fonts="${asset('fonts')}" data-strings="${escapeAttribute(JSON.stringify(strings))}">
+<body data-fonts="${asset('fonts')}" data-decoder="${asset('webview/decoder.js')}" data-strings="${escapeAttribute(JSON.stringify(strings))}">
 <script nonce="${nonce}" src="${asset('webview/main.js')}"></script>
 </body>
 </html>`;

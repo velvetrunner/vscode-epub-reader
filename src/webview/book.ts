@@ -43,6 +43,7 @@ export class Book {
     readonly key: string,
     private readonly present: (section: Section) => boolean,
     private readonly text: (section: Section) => Promise<string | null>,
+    private readonly blob: (name: string) => Promise<Blob | null>,
   ) {
     this.title = localized(epub.metadata.title) || 'EPUB';
     this.language = bookLanguage(epub.metadata.language);
@@ -74,7 +75,7 @@ export class Book {
       loadText: async name => {
         if (name === 'META-INF/container.xml') return container;
         if (name === 'META-INF/encryption.xml') return encryption.xml;
-        return archive.text(name);
+        return detachMedia(await archive.text(name));
       },
       loadBlob: name => archive.blob(name),
       getSize: name => archive.size(name),
@@ -94,7 +95,7 @@ export class Book {
       if (chapters.has(item.href) && CHAPTER_ALIASES.has(item.mediaType ?? '')) item.mediaType = XHTML;
     }
     if (!epub.sections.some(section => archive.has(section.id))) throw new BookError('invalid', 'no chapters');
-    return new Book(epub, await bookKey(epub, archive), section => archive.has(section.id), section => archive.text(section.id));
+    return new Book(epub, await bookKey(epub, archive), section => archive.has(section.id), section => archive.text(section.id), name => archive.blob(name));
   }
 
   /** The chapters in the reading order, without those that the file lacks. */
@@ -133,6 +134,17 @@ export class Book {
     return section ? { section, fragment: decodePath(fragment) } : null;
   }
 
+  /** The type of a file of the book, when the book gives it. */
+  typeOf(href: string): string | null {
+    return this.epub.resources.manifest.find(item => item.href === href || item.href === decodePath(href))?.mediaType ?? null;
+  }
+
+  /** A recording from the book. It also finds one that the manifest does not name. */
+  async file(href: string, type: string): Promise<Blob | null> {
+    const blob = await this.blob(href.replace(/[?#].*/, ''));
+    return blob && new Blob([blob], { type });
+  }
+
   /** A chapter with the same text as the shown one, without its styles and images. */
   async document(section: Section): Promise<Document | null> {
     const markup = await this.text(section);
@@ -156,6 +168,15 @@ export class Book {
     if (type !== 'image/svg+xml') ensureLanguage(doc, this.language);
     return type === 'text/html' ? `<!DOCTYPE html>${doc.documentElement.outerHTML}` : new XMLSerializer().serializeToString(doc);
   }
+}
+
+/**
+ * Hides the addresses of recordings from epub.js, which would unpack them all before it shows the chapter. The reader
+ * loads them itself (src/webview/media).
+ */
+function detachMedia(markup: string | null): string | null {
+  if (!markup || !/<(audio|video)\b/i.test(markup)) return markup;
+  return markup.replace(/<(audio|video|source)\b[^>]*>/gi, tag => tag.replace(/(\s)src(?=\s*=)/i, '$1data-reader-src'));
 }
 
 /** Everything that changes the text or the elements of a chapter. */

@@ -48,5 +48,14 @@
   "Results: {0}": "Резултати: {0}",
   "The first {0} results": "Първите {0} резултата",
   "Nothing found": "Няма резултати",
-  "Result {0} of {1}": "Резултат {0} от {1}"
+  "Result {0} of {1}": "Резултат {0} от {1}",
+  "Recording": "Запис",
+  "Play": "Пусни",
+  "Pause": "Пауза",
+  "Position in the recording": "Място в записа",
+  "{0} of {1}": "{0} от {1}",
+  "Speed {0}": "Скорост {0}",
+  "Play from {0}": "Пусни от {0}",
+  "This recording cannot be played.": "Записът не може да бъде пуснат.",
+  "Open in the browser": "Отвори в браузъра"
 }

@@ -51,6 +51,8 @@ function shade(color: Rgb, background: Rgb, darkText: Rgb | null): Rgb {
 }
 
 const COLORED = 'data-reader-color';
+/** Elements that show their color without a text of their own. */
+const COLORED_ALONE = new Set(['li', 'hr', 'reader-player', 'reader-film']);
 const originals = new WeakMap<Element, string | null>();
 
 /**
@@ -82,7 +84,7 @@ export function fixColors(doc: Document, palette: Palette): void {
       else background = color;
     }
     let color: string | null = null;
-    if ([...element.childNodes].some(node => node.nodeType === 3 && node.nodeValue?.trim()) || element.localName === 'li' || element.localName === 'hr') {
+    if ([...element.childNodes].some(node => node.nodeType === 3 && node.nodeValue?.trim()) || COLORED_ALONE.has(element.localName)) {
       const text = parseColor(style.color);
       if (text) {
         const seen = mix(background, [text[0], text[1], text[2]], text[3]);

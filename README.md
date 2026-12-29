@@ -22,6 +22,7 @@ Open any `.epub` file directly from the VS Code Explorer, right-click it and cho
 - **Inline notes:** Opens footnotes and endnotes in a non-disruptive overlay without losing your reading position.
 - **Live table of contents:** Keeps a navigation outline synchronized with your current place in the book.
 - **Full-book search:** Searches across the entire book and highlights matches in context.
+- **Audio and video:** Plays recordings from the book or from the web, including AAC (`.m4a`) and Opus, which VS Code itself cannot decode. The sound goes on while you turn pages and chapters, with small controls at the bottom of the page.
 - **Mathematical formulas:** Renders MathML and TeX expressions marked as formulas using STIX Two Math.
 - **Typography support:** Uses embedded book fonts—including obfuscated fonts—or a compact built-in font set.
 - **DRM notice:** Detects DRM-protected books and explains why they cannot be opened.
@@ -85,12 +86,14 @@ All core interactions are accessible via keyboard. Screen readers receive announ
 
 ## Privacy and Security
 
-The extension makes no network requests on its own. Book content cannot access the network, scripts embedded in books are never executed, and external links open in your browser only when clicked.
+The extension makes no network requests on its own. Book content cannot access the network: a recording from the web shows the site that it comes from, and loads only when you press Play. Scripts embedded in books are never executed, and external links open in your browser only when clicked.
 
 ## Limitations
 
 - Fixed-layout EPUBs open without reading/layout customization options.
-- Media overlays/audio playback, user highlights, and personal annotations are not supported.
+- Media overlays (text highlighted along with a narration), user highlights, and personal annotations are not supported.
+- Sound stops when the tab of the book is hidden. When you return, the recording is paused where it was.
+- Film needs a format that VS Code can show, such as H.264 in `.mp4`. For a film from the web, AAC sound is silent in VS Code for the desktop.
 - Continuous scrolling operates one chapter at a time.
 
 ## Development & Licensing

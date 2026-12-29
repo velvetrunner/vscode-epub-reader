@@ -49,6 +49,15 @@ const strings: Strings = {
   foundMost: 'The first {0} results',
   nothingFound: 'Nothing found',
   resultOf: 'Result {0} of {1}',
+  recording: 'Recording',
+  play: 'Play',
+  pause: 'Pause',
+  place: 'Position in the recording',
+  placeOf: '{0} of {1}',
+  speed: 'Speed {0}',
+  playFrom: 'Play from {0}',
+  unplayable: 'This recording cannot be played.',
+  openInBrowser: 'Open in the browser',
 };
 
 /** The webview page with its real policy, and a stand-in for the VS Code API that keeps the messages. */
@@ -61,6 +70,7 @@ export async function openInPage(page: Page, book: Uint8Array, options: { appear
       return route.abort();
     }
     if (url.pathname === '/main.js') return route.fulfill({ contentType: 'text/javascript', body: readFileSync('dist/webview/main.js') });
+    if (url.pathname === '/decoder.js') return route.fulfill({ contentType: 'text/javascript', body: readFileSync('dist/webview/decoder.js') });
     if (url.pathname === '/main.css') return route.fulfill({ contentType: 'text/css', body: readFileSync('dist/webview/main.css') });
     if (url.pathname.startsWith('/fonts/')) {
       if (options.fontDelay) await new Promise(resolve => setTimeout(resolve, options.fontDelay));
@@ -69,7 +79,7 @@ export async function openInPage(page: Page, book: Uint8Array, options: { appear
     return route.fulfill({
       contentType: 'text/html; charset=utf-8',
       body: `<!DOCTYPE html><html><head><meta http-equiv="Content-Security-Policy" content="${contentSecurityPolicy('n', ORIGIN)}"><link rel="stylesheet" href="/main.css"></head>
-<body ${options.body ?? ''} data-fonts="${ORIGIN}/fonts" data-strings='${JSON.stringify(strings)}'><script nonce="n">window.sent = []; window.acquireVsCodeApi = () => ({ getState: () => (${options.state || 'undefined'}), setState: () => undefined, postMessage: m => { sent.push(m); if (m.type === 'opened') window.postMessage({ type: 'position', position: ${JSON.stringify(options.position ?? null)} }); } });</script><script nonce="n" src="/main.js"></script></body></html>`,
+<body ${options.body ?? ''} data-fonts="${ORIGIN}/fonts" data-decoder="${ORIGIN}/decoder.js" data-strings='${JSON.stringify(strings)}'><script nonce="n">window.sent = []; window.acquireVsCodeApi = () => ({ getState: () => (${options.state || 'undefined'}), setState: () => undefined, postMessage: m => { sent.push(m); if (m.type === 'opened') window.postMessage({ type: 'position', position: ${JSON.stringify(options.position ?? null)} }); } });</script><script nonce="n" src="/main.js"></script></body></html>`,
     });
   });
   await page.goto(ORIGIN);

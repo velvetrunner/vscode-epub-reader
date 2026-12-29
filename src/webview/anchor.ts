@@ -1,7 +1,7 @@
 import * as CFI from '../vendor/foliate-js/epubcfi';
 import type { Section } from '../vendor/foliate-js/epub';
 
-const VISIBLE_ALONE = new Set(['img', 'svg', 'video', 'audio', 'math', 'hr']);
+const VISIBLE_ALONE = new Set(['img', 'svg', 'video', 'audio', 'math', 'hr', 'reader-player', 'reader-film']);
 
 /** The place where the text of an anchor begins on the page. */
 export function anchorRect(anchor: Range): DOMRect | null {
