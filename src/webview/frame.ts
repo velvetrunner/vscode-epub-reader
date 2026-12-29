@@ -7,6 +7,7 @@ import { BookStyle } from './bookStyle';
 import { ChapterText } from './bookText';
 import { find, fold, foldQuery, type Folded, type Match } from './fold';
 import { canScroll, type Direction, listenForSwipes, scrollerAt, type Swipe, type Touch, wheelDelta, WheelGesture } from './gestures';
+import { PLAYER, type Players } from './media/players';
 import { highlight } from './highlight';
 import { forwardKeys } from './keys';
 import { clickWithEnter, linkAt } from './links';
@@ -18,6 +19,8 @@ import { BookProgress } from './progress';
 import type { Geometry } from './readerCss';
 import { SANDBOX } from './sandbox';
 import { MOST_RESULTS, type Result } from './search';
+
+const CONTROLS = `button, summary, audio, video, input, select, textarea, label, ${PLAYER}`;
 
 /** Two columns need at least this many ems each. */
 const NARROWEST_COLUMN = 18;
@@ -101,6 +104,8 @@ export class BookFrame {
   #wheelLeft = false;
   /** The latest touch, and whether some text was selected before it. */
   #touch = { at: -Infinity, selected: false };
+  /** Ends the players of the shown chapter. */
+  #release: (() => void) | undefined;
   #scrollTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
@@ -109,6 +114,7 @@ export class BookFrame {
     private readonly fonts: string,
     private readonly stage: HTMLElement,
     strings: Strings,
+    private readonly players: Players,
     private readonly events: {
       openExternal(url: string): void;
       moved(location: Location, reason: Reason): void;
@@ -123,6 +129,7 @@ export class BookFrame {
       closed: () => this.focus(),
       follow: target => this.#goTo(target),
       openExternal: events.openExternal,
+      adopt: (doc, section) => players.adopt(doc, section),
     });
     this.element.className = 'book';
     this.element.title = book.title;
@@ -162,6 +169,21 @@ export class BookFrame {
   open(href: string): void {
     const target = this.book.locate(href);
     if (target) this.#goTo(target);
+  }
+
+  /** Shows a part of a chapter, such as the place of a recording. */
+  async showElement(id: string, find: (doc: Document) => Element | null): Promise<void> {
+    const section = this.book.epub.sections.find(other => other.id === id);
+    if (!section) return;
+    this.#note.close();
+    await this.#show(section, doc => {
+      const element = find(doc);
+      if (!element) return 0;
+      const range = doc.createRange();
+      range.selectNode(element);
+      return range;
+    });
+    this.focus();
   }
 
   /** The text to search for, when the person has selected a word or two. */
@@ -322,6 +344,8 @@ export class BookFrame {
     doc.addEventListener('scroll', () => this.#onScroll());
     doc.addEventListener('focusin', event => this.#onFocus(event));
 
+    this.#release?.();
+    this.#release = this.players.adopt(doc, section);
     this.#style = new BookStyle(this.book, doc, this.fonts);
     this.#anchor = 0;
     await this.#style.prepare(this.appearance, () => this.#layout());
@@ -482,6 +506,7 @@ export class BookFrame {
       entry,
     };
     this.events.moved(location, reason);
+    this.players.update();
   }
 
   // Input
@@ -501,7 +526,9 @@ export class BookFrame {
       if (section) void this.#show(section, () => (key === 'Home' ? 0 : 1));
       return;
     }
-    const onControl = !!(event.target as Element | null)?.closest?.('a, button, summary, audio, video');
+    const onControl = !!(event.target as Element | null)?.closest?.(`a, ${CONTROLS}`);
+    // The arrows belong to the controls of a film. The slider of a recording keeps its own keys.
+    if (/^Arrow/.test(key) && (event.target as Element | null)?.closest?.('video')) return;
     const move = (action: () => void) => {
       event.preventDefault();
       action();
@@ -564,6 +591,7 @@ export class BookFrame {
   }
 
   #onTouch(target: Element): Touch {
+    if (target.closest(`video, ${PLAYER}`)) return { isOurs: () => false, swiped: () => undefined };
     const selected = () => this.#doc?.getSelection()?.toString() ?? '';
     const before = selected();
     this.#touch = { at: performance.now(), selected: !!before };
@@ -626,7 +654,7 @@ export class BookFrame {
     const { side = 0, width = 0 } = this.#geometry ?? {};
     if (performance.now() - this.#touch.at < 1000) {
       // The margins are too narrow for a finger, so a tap on the text near them counts too.
-      if (this.#touch.selected || (event.target as Element | null)?.closest?.('button, summary, audio, video, input, select, textarea, label')) return;
+      if (this.#touch.selected || (event.target as Element | null)?.closest?.(CONTROLS)) return;
       const zone = Math.max(side, width * TAP_ZONE);
       if (event.clientX < zone) this.#onMargin(-1);
       else if (event.clientX > width - zone) this.#onMargin(1);

@@ -4,6 +4,7 @@
  */
 const FORBIDDEN = new Set(['script', 'iframe', 'frame', 'frameset', 'object', 'embed', 'base', 'form', 'meta']);
 const URL_ATTRIBUTES = new Set(['href', 'src', 'action', 'formaction', 'data', 'poster', 'to', 'from', 'values']);
+const MEDIA = new Set(['audio', 'video', 'source', 'track']);
 const SAFE_META = /^(viewport|description|author|generator)$/i;
 
 export function sanitizeDocument(doc: Document): void {
@@ -12,11 +13,20 @@ export function sanitizeDocument(doc: Document): void {
       element.remove();
       continue;
     }
+    if (MEDIA.has(element.localName.toLowerCase())) stopMedia(element);
     for (const { name, localName, value } of [...element.attributes]) {
       const key = localName.toLowerCase();
       if (key.startsWith('on') || (URL_ATTRIBUTES.has(key) && isScriptUrl(value))) element.removeAttribute(name);
     }
   }
+}
+
+/** A recording loads and plays only through the reader. Otherwise the book could reach the web by itself. */
+function stopMedia(element: Element): void {
+  const src = element.getAttribute('src');
+  if (src !== null && !element.hasAttribute('data-reader-src')) element.setAttribute('data-reader-src', src);
+  element.removeAttribute('src');
+  element.removeAttribute('autoplay');
 }
 
 function isForbidden(element: Element): boolean {

@@ -10,5 +10,6 @@
   "command.smallerText": "Smaller Text",
   "command.search": "Search in Book…",
   "command.nextResult": "Next Search Result",
-  "command.previousResult": "Previous Search Result"
+  "command.previousResult": "Previous Search Result",
+  "command.playPause": "Play or Pause the Recording"
 }

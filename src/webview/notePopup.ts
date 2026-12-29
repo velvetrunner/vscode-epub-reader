@@ -35,6 +35,7 @@ export class NotePopup {
   #frame: HTMLIFrameElement | undefined;
   #section: Section | undefined;
   #request = 0;
+  #release: (() => void) | undefined;
 
   constructor(
     private readonly stage: HTMLElement,
@@ -47,6 +48,8 @@ export class NotePopup {
       /** A link in the note, or the button that shows the note in its place. */
       follow(target: Target): void;
       openExternal(url: string): void;
+      /** Makes the players in the note work. Returns a function to call when the note is closed. */
+      adopt(doc: Document, section: Section): () => void;
     },
   ) {
     this.#element.className = 'note';
@@ -101,6 +104,7 @@ export class NotePopup {
     }
     const hidden = isHiddenNote(parts[0]);
     isolate(doc, parts);
+    this.#release = this.events.adopt(doc, section);
     const page = { flow: 'scroll', columnWidth: width, gap: 0, side: 16, edge: 12, width, height: this.stage.clientHeight } as const;
     const style = new BookStyle(this.book, doc, this.fonts);
     await style.prepare(appearance, () => style.apply(appearance, page));
@@ -130,6 +134,8 @@ export class NotePopup {
     this.#request++;
     this.#element.hidden = true;
     this.#element.replaceChildren();
+    this.#release?.();
+    this.#release = undefined;
     this.#section?.unload();
     this.#section = undefined;
     this.#frame = undefined;

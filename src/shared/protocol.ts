@@ -22,6 +22,9 @@ export type ToWebview =
   | { type: 'position'; position: Position | null }
   /** `announce` is set when a command changed the text size, so that a screen reader says the new one. */
   | { type: 'appearance'; appearance: Appearance; announce?: boolean }
+  /** A recording from the web, or null when it cannot be read. */
+  | { type: 'media'; url: string; data: Uint8Array | null }
+  | { type: 'playPause' }
   | { type: 'showAppearance' }
   | { type: 'toggleContents' }
   | { type: 'showSearch' }
@@ -31,6 +34,8 @@ export type ToWebview =
 export type ToExtension =
   | { type: 'ready' }
   | { type: 'openExternal'; url: string }
+  /** The person plays a recording from the web that the browser cannot play or reach by itself. */
+  | { type: 'fetchMedia'; url: string }
   /** The book is recognized; the extension answers with its stored position. */
   | { type: 'opened'; key: string; fixedLayout: boolean }
   | { type: 'progress'; key: string; progress: Progress }
@@ -81,4 +86,13 @@ export interface Strings {
   foundMost: string;
   nothingFound: string;
   resultOf: string;
+  recording: string;
+  play: string;
+  pause: string;
+  place: string;
+  placeOf: string;
+  speed: string;
+  playFrom: string;
+  unplayable: string;
+  openInBrowser: string;
 }

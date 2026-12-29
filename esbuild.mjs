@@ -41,6 +41,15 @@ const temmlStyles = {
   },
 };
 
+/** The audio packages can also read files in Node.js. The page has no such modules, and does not use that part. */
+const noNode = {
+  name: 'no-node',
+  setup(build) {
+    build.onResolve({ filter: /^node:/ }, ({ path }) => ({ path, namespace: 'no-node' }));
+    build.onLoad({ filter: /.*/, namespace: 'no-node' }, () => ({ contents: 'module.exports = {}', loader: 'js' }));
+  },
+};
+
 // One extension bundle serves the desktop and the web extension host.
 // platform "browser" makes any import of a Node.js module a build error.
 const targets = [
@@ -60,6 +69,16 @@ const targets = [
     platform: 'browser',
     format: 'iife',
     plugins: [scopedPolyfills, temmlStyles],
+    target: 'es2023',
+  },
+  {
+    ...common,
+    entryPoints: ['src/decoder/decoder.ts'],
+    outfile: 'dist/webview/decoder.js',
+    platform: 'browser',
+    format: 'iife',
+    globalName: 'readerDecoder',
+    plugins: [noNode],
     target: 'es2023',
   },
 ];
