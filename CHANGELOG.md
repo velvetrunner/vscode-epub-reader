@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0
 
 - Audio and video in books, from the book itself or from the web
 - AAC (`.m4a`) and Opus recordings play also in VS Code for the desktop, which has no decoders for them
