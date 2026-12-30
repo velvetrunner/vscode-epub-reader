@@ -6,8 +6,9 @@
 - To install: `code --install-extension velvetrunner.quiet-epub-reader`, or from the Marketplace or Open VSX links below.
 - To open a book: click an `.epub` file in the Explorer, or run "EPUB: Open EPUB File…" from the Command Palette.
 - It reads EPUB 2 and EPUB 3 as single pages, two-page spreads or a scroll of one chapter at a time. Themes: Automatic, Light, Sepia, Dark.
-- It makes no network requests on its own, and scripts in books never run.
-- Not supported: books with DRM, audio playback, highlights and annotations. Fixed-layout books open without the reading options.
+- It plays audio and video in books, including AAC (`.m4a`) and Opus, which VS Code for the desktop cannot decode. The sound goes on through pages and chapters.
+- It makes no network requests on its own, and scripts in books never run. A recording from the web loads only when the person presses Play.
+- Not supported: books with DRM, highlights and annotations. Fixed-layout books open without the reading options.
 
 ## Documentation
 
