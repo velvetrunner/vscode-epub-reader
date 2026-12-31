@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- *Copy* in the context menu of selected text, in the book and in notes
+
 ## 1.2.0
 
 - Audio and video in books, from the book itself or from the web

@@ -58,8 +58,8 @@ export class EpubEditorProvider implements vscode.CustomReadonlyEditorProvider {
     await send(panel, { type: what });
   }
 
-  /** Goes through the results of the search, or plays the recording. The focus stays where it is. */
-  async step(which: 'nextResult' | 'previousResult' | 'playPause'): Promise<void> {
+  /** Goes through the results of the search, plays the recording, or copies the selected text. The focus stays where it is. */
+  async step(which: 'nextResult' | 'previousResult' | 'playPause' | 'copy'): Promise<void> {
     const panel = this.#active();
     if (panel) await send(panel, { type: which });
   }
@@ -99,6 +99,9 @@ export class EpubEditorProvider implements vscode.CustomReadonlyEditorProvider {
       }
       case 'fetchMedia':
         await send(panel, { type: 'media', url: message.url, data: await fetchMedia(message.url) });
+        break;
+      case 'copyText':
+        await vscode.env.clipboard.writeText(message.text);
         break;
       case 'openExternal':
         await openExternal(message.url);

@@ -3,6 +3,7 @@ import type { Strings } from '../shared/protocol';
 import type { Section } from '../vendor/foliate-js/epub';
 import type { Book, Target } from './book';
 import { BookStyle } from './bookStyle';
+import { offerCopy } from './contextMenu';
 import { forwardKeys } from './keys';
 import { clickWithEnter, linkAt } from './links';
 import { findFragment } from './marks';
@@ -111,6 +112,7 @@ export class NotePopup {
     if (request !== this.#request) return true;
     style.applyColors(appearance, page);
     this.#listen(doc, section);
+    offerCopy(doc, frame);
 
     this.#element.append(this.#buttons(hidden ? null : target));
     this.#element.style.backgroundColor = `rgb(${currentPalette(appearance.palette).background.join(' ')})`;

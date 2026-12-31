@@ -1,4 +1,4 @@
-import { expect, type Frame, type Page } from '@playwright/test';
+import { expect, type Frame, type Locator, type Page } from '@playwright/test';
 
 /** Finds the book's frame: VS Code nests the webview page two frames deep, and the book is one deeper. */
 export async function bookFrame(window: Page, heading = 'Глава първа'): Promise<Frame> {
@@ -33,6 +33,31 @@ export async function extensionReady(window: Page): Promise<void> {
   await expect(window.locator('.quick-input-widget')).toBeHidden();
 }
 
+/** A menu ignores the mouse button for a moment after it appears. */
+async function choose(item: Locator): Promise<void> {
+  await expect(async () => {
+    if (await item.isVisible()) await item.click({ timeout: 1000 });
+    await expect(item).toBeHidden({ timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
+}
+
+/** The context menu of the book copies the selected text, and appears only when there is some. */
+export async function copyFromMenu(window: Page): Promise<void> {
+  const text = (await bookFrame(window)).locator('#styled');
+  const item = window.getByRole('menuitem', { name: 'Copy', exact: true });
+  await text.click();
+  await text.click({ button: 'right' });
+  // Nothing should appear, so there is nothing to wait for.
+  await window.waitForTimeout(500);
+  await expect(window.getByRole('menuitem', { name: /Copy|Paste/ })).toBeHidden();
+  await text.click({ clickCount: 3 });
+  await text.click({ button: 'right' });
+  await expect(item).toBeVisible();
+  await expect(window.getByRole('menuitem', { name: /Cut|Paste/ })).toBeHidden();
+  await window.screenshot({ path: 'test-results/copy.png' });
+  await choose(item);
+}
+
 const MENU_ITEM = 'Open with Quiet EPUB Reader';
 
 /** The context menu of the Explorer opens the selected books, and offers this only for books. */
@@ -50,11 +75,7 @@ export async function openFromMenu(window: Page, books: string[], others: string
   await entry(books.at(-1)!).click({ button: 'right' });
   await expect(item).toBeVisible();
   await window.screenshot({ path: 'test-results/menu.png' });
-  // A menu ignores the mouse button for a moment after it appears.
-  await expect(async () => {
-    if (await item.isVisible()) await item.click({ timeout: 1000 });
-    await expect(item).toBeHidden({ timeout: 1000 });
-  }).toPass({ timeout: 20_000 });
+  await choose(item);
   for (const name of books) await expect(window.getByRole('tab', { name })).toBeVisible();
   for (const name of others) await expect(window.getByRole('tab', { name })).toBeHidden();
 }

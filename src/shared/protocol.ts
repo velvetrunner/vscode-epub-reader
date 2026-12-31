@@ -24,6 +24,8 @@ export type ToWebview =
   | { type: 'appearance'; appearance: Appearance; announce?: boolean }
   /** A recording from the web, or null when it cannot be read. */
   | { type: 'media'; url: string; data: Uint8Array | null }
+  /** Copy was chosen in the context menu. */
+  | { type: 'copy' }
   | { type: 'playPause' }
   | { type: 'showAppearance' }
   | { type: 'toggleContents' }
@@ -34,6 +36,8 @@ export type ToWebview =
 export type ToExtension =
   | { type: 'ready' }
   | { type: 'openExternal'; url: string }
+  /** The browser did not allow the page to copy this by itself. */
+  | { type: 'copyText'; text: string }
   /** The person plays a recording from the web that the browser cannot play or reach by itself. */
   | { type: 'fetchMedia'; url: string }
   /** The book is recognized; the extension answers with its stored position. */

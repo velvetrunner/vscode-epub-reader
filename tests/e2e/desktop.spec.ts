@@ -6,7 +6,7 @@ import path from 'node:path';
 import { _electron, expect, test } from '@playwright/test';
 import { downloadAndUnzipVSCode } from '@vscode/test-electron';
 import { customBook, longBook, plainBook, xhtml } from '../fixtures/books';
-import { bookFrame, checkMemory, checkReader, extensionReady, openFromMenu } from './reader';
+import { bookFrame, checkMemory, checkReader, copyFromMenu, extensionReady, openFromMenu } from './reader';
 
 test('desktop: opens a book in a restricted workspace', async () => {
   const executablePath = process.env['VSCODE_EXECUTABLE'] ?? (await downloadAndUnzipVSCode(process.env['VSCODE_VERSION'] ?? 'stable'));
@@ -59,6 +59,10 @@ test('desktop: opens a book in a restricted workspace', async () => {
     await book.locator('#styled').click({ clickCount: 3 });
     await window.keyboard.press('Control+c');
     await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toContain('Железният път');
+    await app.evaluate(({ clipboard }) => clipboard.clear());
+    await copyFromMenu(window);
+    await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toContain('Железният път');
+    expect(await app.evaluate(({ clipboard }) => clipboard.readHTML())).toContain('<p');
     await checkMemory(window, 'дълга.epub');
     await window.screenshot({ path: 'test-results/desktop.png' });
 

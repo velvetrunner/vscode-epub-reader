@@ -10,6 +10,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('epubReader.nextResult', () => provider.step('nextResult')),
     vscode.commands.registerCommand('epubReader.previousResult', () => provider.step('previousResult')),
     vscode.commands.registerCommand('epubReader.playPause', () => provider.step('playPause')),
+    vscode.commands.registerCommand('epubReader.copy', () => provider.step('copy')),
     vscode.commands.registerCommand('epubReader.appearance', () => provider.show('showAppearance')),
     vscode.commands.registerCommand('epubReader.largerText', () => provider.changeSize(1)),
     vscode.commands.registerCommand('epubReader.smallerText', () => provider.changeSize(-1)),

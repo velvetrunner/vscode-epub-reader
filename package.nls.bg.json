@@ -11,5 +11,6 @@
   "command.search": "Търси в книгата…",
   "command.nextResult": "Следващ резултат",
   "command.previousResult": "Предишен резултат",
-  "command.playPause": "Пусни или спри записа"
+  "command.playPause": "Пусни или спри записа",
+  "command.copy": "Копирай"
 }
