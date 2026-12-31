@@ -4,7 +4,7 @@ import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { open } from '@vscode/test-web';
 import { longBook, plainBook } from '../fixtures/books';
-import { checkMemory, checkReader, extensionReady, openFromMenu } from './reader';
+import { checkMemory, checkReader, copyFromMenu, extensionReady, openFromMenu } from './reader';
 
 test('web: opens a book from a virtual workspace', async ({ page }) => {
   const root = mkdtempSync(path.join(tmpdir(), 'epub-'));
@@ -29,6 +29,16 @@ test('web: opens a book from a virtual workspace', async ({ page }) => {
     await openFromMenu(page, ['book.epub'], ['notes.txt']);
     await checkReader(page);
     await expect(page.locator('.statusbar')).toBeVisible();
+    await copyFromMenu(page);
+    const input = page.locator('.quick-input-widget input[type="text"]');
+    await expect(async () => {
+      await page.keyboard.press('F1');
+      await input.fill('', { timeout: 1000 });
+      await page.keyboard.press('ControlOrMeta+v');
+      await expect(input).toHaveValue(/Железният път/, { timeout: 1000 });
+    }).toPass({ timeout: 20_000 });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.quick-input-widget')).toBeHidden();
     await checkMemory(page, 'long.epub');
     await page.screenshot({ path: 'test-results/web.png' });
   } catch (error) {

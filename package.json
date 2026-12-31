@@ -117,6 +117,10 @@
         "command": "epubReader.playPause",
         "title": "%command.playPause%",
         "category": "EPUB"
+      },
+      {
+        "command": "epubReader.copy",
+        "title": "%command.copy%"
       }
     ],
     "menus": {
@@ -125,6 +129,13 @@
           "command": "epubReader.openWith",
           "when": "resourceExtname =~ /^\\.epub$/i && !explorerResourceIsFolder",
           "group": "navigation@19"
+        }
+      ],
+      "webview/context": [
+        {
+          "command": "epubReader.copy",
+          "when": "webviewId == 'epubReader.book' && epubReaderSelection",
+          "group": "5_cutcopypaste"
         }
       ],
       "editor/title": [
@@ -145,6 +156,10 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "epubReader.copy",
+          "when": "false"
+        },
         {
           "command": "epubReader.openWith",
           "when": "false"

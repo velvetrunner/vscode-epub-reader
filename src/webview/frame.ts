@@ -8,6 +8,7 @@ import { ChapterText } from './bookText';
 import { find, fold, foldQuery, type Folded, type Match } from './fold';
 import { canScroll, type Direction, listenForSwipes, scrollerAt, type Swipe, type Touch, wheelDelta, WheelGesture } from './gestures';
 import { PLAYER, type Players } from './media/players';
+import { offerCopy } from './contextMenu';
 import { highlight } from './highlight';
 import { forwardKeys } from './keys';
 import { clickWithEnter, linkAt } from './links';
@@ -148,6 +149,10 @@ export class BookFrame {
       if (!event.isTrusted) return;
       // VS Code can focus the page and leave the book only marked as its active element. The keys then stop at the frame.
       if (event.target === document.body || event.target === this.element) this.#onKey(event);
+    });
+    // The menu of VS Code would offer only Cut, Copy and Paste for the empty margin.
+    stage.addEventListener('contextmenu', event => {
+      if (event.target === stage) event.preventDefault();
     });
     stage.addEventListener('click', event => {
       if (event.target === stage) this.#onMargin(event.offsetX < stage.clientWidth / 2 ? -1 : 1);
@@ -338,6 +343,7 @@ export class BookFrame {
     doc.addEventListener('keydown', event => this.#onKey(event));
     doc.addEventListener('keydown', clickWithEnter);
     forwardKeys(doc, window);
+    offerCopy(doc, this.element);
     doc.addEventListener('click', event => this.#onClick(event));
     doc.addEventListener('wheel', event => this.#onWheel(event), { passive: false });
     listenForSwipes(doc, target => this.#onTouch(target));

@@ -2,6 +2,7 @@ import type { Appearance } from '../shared/appearance';
 import type { Position, Strings, ToExtension, ToWebview } from '../shared/protocol';
 import { Announcer } from './announcer';
 import { Book, BookError } from './book';
+import { copySelection } from './contextMenu';
 import { BookFrame, type Location, type Reason } from './frame';
 import { Players, type OpenRecording } from './media/players';
 import { AppearancePanel } from './panel';
@@ -59,6 +60,11 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
     case 'media':
       awaited.get(message.url)?.forEach(resolve => resolve(message.data && new Uint8Array(message.data)));
       return void awaited.delete(message.url);
+    case 'copy': {
+      const text = copySelection();
+      if (text) vscode.postMessage({ type: 'copyText', text });
+      return;
+    }
     case 'playPause':
       return players?.toggle();
     case 'showAppearance':

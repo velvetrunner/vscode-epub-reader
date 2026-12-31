@@ -54,6 +54,8 @@ With a mouse, a touchpad or a finger:
 | Swipe up / down on a touch screen | — | Scroll; once more at the end or start of a chapter: next / previous chapter |
 | Click in a side margin, or tap near a side of the page | Next / previous page | — |
 
+To copy text, select it and press `Ctrl+C`, or right-click it and choose **Copy**.
+
 In books that are read from right to left, the sideways directions in paged mode are reversed.
 
 ## Appearance
